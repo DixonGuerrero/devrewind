@@ -3,7 +3,7 @@ import type { UserProfileData } from '../profile/types';
 
 export type { LocalActivityData };
 
-export interface LocalDevGridPayload {
+export interface LocalDevRecapPayload {
   mode: 'local-cli';
   generatedAt: string;
   repoCount: number;

@@ -1,7 +1,7 @@
 import type { RawProfileSkill } from '../profile/types';
 import type { SeniorityTier } from '../skills/types';
 import type { ScanResult, TechSignal } from './scan';
-import type { LocalDevGridPayload } from './types';
+import type { LocalDevRecapPayload } from './types';
 
 const MAX_SKILLS = 14;
 const MIN_LEVEL = 3;
@@ -90,7 +90,7 @@ export function buildLocalPayload(
   scan: ScanResult,
   displayName: string,
   now = new Date()
-): LocalDevGridPayload {
+): LocalDevRecapPayload {
   const ceiling = inferExperienceCeiling(
     scan.firstCommitDate,
     now,

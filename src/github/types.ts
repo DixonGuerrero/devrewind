@@ -16,14 +16,6 @@ export interface LocalActivityData {
   activityByYear: Record<string, ContributionsResponse>;
 }
 
-export interface UserProfile {
-  login: string;
-  name: string | null;
-  avatar_url: string;
-  public_repos: number;
-  created_at: string;
-}
-
 export type DataSource = 'primary' | 'fallback';
 
 export type RegularityGrade = 'S' | 'A' | 'B' | 'C' | 'D';

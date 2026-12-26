@@ -1,5 +1,4 @@
-import { build365DaysArray } from './api';
-import { parseLocalDate } from './stats';
+import { formatDateISO, parseLocalDate } from './stats';
 import type { ContributionDay, GitHubState } from './types';
 
 const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -322,10 +321,20 @@ export function renderCalendar(
   });
 }
 
+function buildEmpty365Days(): ContributionDay[] {
+  const result: ContributionDay[] = [];
+  const today = new Date();
+  for (let i = 364; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    result.push({ date: formatDateISO(d), count: 0, level: 0 });
+  }
+  return result;
+}
+
 export function renderEmptyCalendar(
   dom: CalendarDom,
   state: Pick<GitHubState, 'source' | 'year'>
 ): void {
-  const emptyDays = build365DaysArray({});
-  renderCalendar(dom, state, emptyDays, 0);
+  renderCalendar(dom, state, buildEmpty365Days(), 0);
 }

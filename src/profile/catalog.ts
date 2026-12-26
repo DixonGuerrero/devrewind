@@ -1,9 +1,8 @@
 import { clampPercentage } from '../shared/blockGrid';
-import { SKILLS_DATA } from '../skills/skills.data';
 import type { SkillItem, SkillsConfig } from '../skills/types';
 import type { RawProfileSkill, UserProfileData } from './types';
 
-const DEVICON_CDN_BASE = 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons';
+const DEFAULT_LOCAL_ICONS_BASE = './icons';
 
 interface TechCatalogEntry {
   id: string;
@@ -11,7 +10,7 @@ interface TechCatalogEntry {
   aliases: readonly string[];
   color: string;
   lightColor?: string;
-  deviconPath?: string;
+  deviconPath: string;
   invertOnDark?: boolean;
 }
 
@@ -26,23 +25,19 @@ const FALLBACK_PALETTE = [
   '#EC4899',
 ];
 
-const LOCAL_BUNDLED_BY_ID = new Map<string, SkillItem>(
-  SKILLS_DATA.skills.map((skill) => [skill.id, skill])
-);
-
 const TECH_CATALOG: readonly TechCatalogEntry[] = [
-  // Core ya empaquetadas localmente (reutilizan sus assets locales)
-  { id: 'java', name: 'Java', aliases: ['java 8', 'java 8+', 'java 17', 'java 21', 'jdk', 'openjdk'], color: '#F89820', lightColor: '#EA7C00' },
-  { id: 'spring-boot', name: 'Spring Boot', aliases: ['spring', 'springboot', 'spring framework', 'spring security'], color: '#6DB33F', lightColor: '#589C2B' },
-  { id: 'git', name: 'Git', aliases: [], color: '#F05032', lightColor: '#DF3F20' },
-  { id: 'postgresql', name: 'PostgreSQL', aliases: ['postgres', 'psql', 'pg'], color: '#4F80FF', lightColor: '#336791' },
-  { id: 'mysql', name: 'MySQL', aliases: ['mariadb'], color: '#00B4D8', lightColor: '#00758F' },
-  { id: 'sql-server', name: 'SQL Server', aliases: ['mssql', 'sqlserver', 'microsoft sql server', 'ms sql', 'tsql', 't-sql'], color: '#FF3B5C', lightColor: '#CC2927' },
-  { id: 'javascript', name: 'JavaScript', aliases: ['js', 'es6', 'ecmascript'], color: '#F7DF1E', lightColor: '#D4A000' },
-  { id: 'docker', name: 'Docker', aliases: ['docker compose', 'docker-compose'], color: '#2496ED', lightColor: '#0D78D1' },
-  { id: 'typescript', name: 'TypeScript', aliases: ['ts'], color: '#3B82F6', lightColor: '#2563EB' },
-  { id: 'angular', name: 'Angular', aliases: ['angularjs'], color: '#FF2D55', lightColor: '#DD0031' },
-  { id: 'aws', name: 'AWS', aliases: ['amazon web services', 'aws serverless', 'lambda'], color: '#FF9900', lightColor: '#E07B00' },
+  // Core
+  { id: 'java', name: 'Java', aliases: ['java 8', 'java 8+', 'java 17', 'java 21', 'jdk', 'openjdk'], color: '#F89820', lightColor: '#EA7C00', deviconPath: 'java/java-original.svg' },
+  { id: 'spring-boot', name: 'Spring Boot', aliases: ['spring', 'springboot', 'spring framework', 'spring security'], color: '#6DB33F', lightColor: '#589C2B', deviconPath: 'spring/spring-original.svg' },
+  { id: 'git', name: 'Git', aliases: [], color: '#F05032', lightColor: '#DF3F20', deviconPath: 'git/git-original.svg' },
+  { id: 'postgresql', name: 'PostgreSQL', aliases: ['postgres', 'psql', 'pg'], color: '#4F80FF', lightColor: '#336791', deviconPath: 'postgresql/postgresql-original.svg' },
+  { id: 'mysql', name: 'MySQL', aliases: ['mariadb'], color: '#00B4D8', lightColor: '#00758F', deviconPath: 'mysql/mysql-original.svg' },
+  { id: 'sql-server', name: 'SQL Server', aliases: ['mssql', 'sqlserver', 'microsoft sql server', 'ms sql', 'tsql', 't-sql'], color: '#FF3B5C', lightColor: '#CC2927', deviconPath: 'microsoftsqlserver/microsoftsqlserver-original.svg' },
+  { id: 'javascript', name: 'JavaScript', aliases: ['js', 'es6', 'ecmascript'], color: '#F7DF1E', lightColor: '#D4A000', deviconPath: 'javascript/javascript-original.svg' },
+  { id: 'docker', name: 'Docker', aliases: ['docker compose', 'docker-compose'], color: '#2496ED', lightColor: '#0D78D1', deviconPath: 'docker/docker-original.svg' },
+  { id: 'typescript', name: 'TypeScript', aliases: ['ts'], color: '#3B82F6', lightColor: '#2563EB', deviconPath: 'typescript/typescript-original.svg' },
+  { id: 'angular', name: 'Angular', aliases: ['angularjs'], color: '#FF2D55', lightColor: '#DD0031', deviconPath: 'angular/angular-original.svg' },
+  { id: 'aws', name: 'AWS', aliases: ['amazon web services', 'aws serverless', 'lambda'], color: '#FF9900', lightColor: '#E07B00', deviconPath: 'amazonwebservices/amazonwebservices-original.svg', invertOnDark: true },
 
   // Lenguajes
   { id: 'python', name: 'Python', aliases: ['py', 'python3'], color: '#3776AB', lightColor: '#2B5B84', deviconPath: 'python/python-original.svg' },
@@ -176,20 +171,9 @@ export function resolveSkillItem(
   const lookup = LOOKUP_MAP.get(normalizeLookup(raw.name));
 
   if (lookup) {
-    const bundled = LOCAL_BUNDLED_BY_ID.get(lookup.id);
-    if (bundled) {
-      return {
-        ...bundled,
-        level,
-        ...(raw.detail ? { detail: raw.detail } : {}),
-      };
-    }
-
-    const iconBase = (options.iconBaseUrl ?? DEVICON_CDN_BASE).replace(/\/+$/, '');
+    const iconBase = (options.iconBaseUrl ?? DEFAULT_LOCAL_ICONS_BASE).replace(/\/+$/, '');
     const fallbackIconUrl = buildMonogramDataUri(lookup.name, lookup.color);
-    const iconUrl = lookup.deviconPath
-      ? `${iconBase}/${lookup.deviconPath}`
-      : fallbackIconUrl;
+    const iconUrl = `${iconBase}/${lookup.deviconPath}`;
 
     return {
       id: lookup.id,
@@ -224,22 +208,13 @@ export function resolveProfileToSkillsConfig(
   profile: UserProfileData,
   options: ResolveProfileOptions = {}
 ): SkillsConfig {
-  const handle = profile.user ? `@${profile.user}` : 'Mi perfil';
+  const handle = profile.user ? `@${profile.user}` : 'Local';
   return {
     handle,
-    titlePrefix: 'Tech',
+    titlePrefix: 'Recap',
     titleAccent: 'Stack.',
     subtitle: profile.subtitle,
     ...(profile.overallTier ? { manualOverall: { tier: profile.overallTier } } : {}),
     skills: profile.skills.map((skill) => resolveSkillItem(skill, options)),
-  };
-}
-
-export function extractUserProfileFromConfig(config: SkillsConfig): UserProfileData {
-  return {
-    user: config.handle.replace(/^@+/, ''),
-    subtitle: config.subtitle,
-    ...(config.manualOverall?.tier ? { overallTier: config.manualOverall.tier } : {}),
-    skills: config.skills.map((s) => ({ name: s.name, level: s.level })),
   };
 }

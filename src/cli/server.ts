@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LocalDevGridPayload } from './types';
+import type { LocalDevRecapPayload } from './types';
 
 export const DEFAULT_PORT = 7420;
 export const DEFAULT_IDLE_TIMEOUT_MS = 60 * 60 * 1000;
@@ -24,12 +24,12 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 const LOCAL_DATA_SCRIPT_RE =
-  /<script\b[^>]*\bid=(?:"devgrid-local-data"|'devgrid-local-data'|devgrid-local-data)[^>]*>\s*<\/script>/i;
+  /<script\b[^>]*\bid=(?:"devrecap-local-data"|'devrecap-local-data'|devrecap-local-data)[^>]*>\s*<\/script>/i;
 
 const FORBIDDEN_RAW_PATH_RE = /(?:\.\.|\\|%2e|%2f|%5c|\0)/i;
 
 export interface LocalServerOptions {
-  payload: LocalDevGridPayload;
+  payload: LocalDevRecapPayload;
   port?: number;
   distDir?: string;
   token?: string;
@@ -57,15 +57,15 @@ export function serializeJsonForHtmlScript(value: unknown): string {
 
 export function injectLocalPayloadIntoHtml(
   htmlTemplate: string,
-  payload: LocalDevGridPayload
+  payload: LocalDevRecapPayload
 ): string {
   if (!LOCAL_DATA_SCRIPT_RE.test(htmlTemplate)) {
-    throw new Error('No se encontró el placeholder #devgrid-local-data en dist/index.html');
+    throw new Error('No se encontró el placeholder #devrecap-local-data en dist/index.html');
   }
   const safeJson = serializeJsonForHtmlScript(payload);
   return htmlTemplate.replace(
     LOCAL_DATA_SCRIPT_RE,
-    () => `<script id="devgrid-local-data" type="application/json">${safeJson}</script>`
+    () => `<script id="devrecap-local-data" type="application/json">${safeJson}</script>`
   );
 }
 

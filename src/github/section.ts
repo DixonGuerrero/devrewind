@@ -10,69 +10,55 @@ import {
 } from '../shared/blockGrid';
 import {
   PIXEL_CHEVRON_DOWN,
-  PIXEL_CODE,
-  PIXEL_REFRESH,
-  PIXEL_SEARCH,
   renderRegularityTierIcon,
 } from '../shared/pixelIcons';
 import type { RevealController } from '../shared/reveal';
-import {
-  GitHubApiError,
-  buildInitialsAvatarDataUri,
-  fetchAnnualContributions,
-  fetchPublicEventsFallback,
-  fetchUserProfile,
-} from './api';
 import {
   formatShortDate,
   hideTooltip,
   initCalendarEvents,
   renderCalendar,
-  renderCalendarSkeleton,
-  renderEmptyCalendar,
   type CalendarDom,
 } from './calendar';
 import { REGULARITY_TIERS, computeGitHubStats } from './stats';
 import type { GitHubState, GitHubStats, LocalActivityData } from './types';
 
-const GITHUB_LAUNCH_YEAR = 2008;
-
 export interface GitHubSectionOptions {
-  initialUser: string;
   initialYear: string;
-  isEmbed: boolean;
-  sectionParam: string | null;
-  localActivity?: LocalActivityData;
-  getThemeName: () => 'light' | 'dark';
-  getShareParam?: () => string | null;
-  onSyncUrl: (patch: { user: string; year: string }) => void;
-  showToast: (msg: string) => void;
+  localActivity: LocalActivityData;
   reveal: RevealController;
 }
 
-export interface GitHubSectionController {
-  setUser: (username: string) => void;
-  getState: () => GitHubState;
+function getInitials(name: string): string {
+  const clean = String(name || '').trim();
+  if (!clean) return 'DR';
+
+  const parts = clean
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .split(/[\s_-]+/)
+    .filter(Boolean);
+
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
 }
 
-function buildSectionMarkup(username: string, localActivity?: LocalActivityData): string {
-  const isLocal = Boolean(localActivity);
-  const safeUser = escapeHtml(localActivity ? localActivity.displayName : username);
-  const profileUrl = isLocal ? '#githubSection' : `https://github.com/${encodeURIComponent(username)}`;
-  const externalAttrs = isLocal ? '' : ' target="_blank" rel="noopener noreferrer"';
-  const avatarSrc = isLocal
-    ? buildInitialsAvatarDataUri(localActivity!.displayName)
-    : `https://github.com/${encodeURIComponent(username)}.png`;
-  const avatarAlt = isLocal ? 'Avatar local' : 'Avatar de GitHub';
-  const headingAccent = isLocal ? 'Git local.' : 'GitHub.';
-  const repoLabel = localActivity
-    ? `${localActivity.repoCount} ${localActivity.repoCount === 1 ? 'repo' : 'repos'}`
-    : '';
-  const yearSuffix = localActivity?.yearFilter !== undefined ? ` · ${localActivity.yearFilter}` : '';
-  const sourceBadgeText = isLocal ? `Git local · ${repoLabel}${yearSuffix}` : 'Historial anual';
-  const hiddenInLocalAttrs = isLocal ? ' hidden' : '';
-  const hiddenInLocalClass = isLocal ? ' is-hidden' : '';
-  const hideYearSelect = localActivity?.yearFilter !== undefined;
+function buildInitialsAvatarDataUri(name: string): string {
+  const initials = getInitials(name).replace(/[^A-Z0-9]/g, '') || 'DR';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#141414"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" fill="#39d353" font-family="ui-monospace, monospace" font-size="30" font-weight="600">${initials}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function buildSectionMarkup(localActivity: LocalActivityData): string {
+  const safeName = escapeHtml(localActivity.displayName);
+  const avatarSrc = buildInitialsAvatarDataUri(localActivity.displayName);
+  const repoLabel =
+    localActivity.repoCount === 1 ? '1 repo' : `${localActivity.repoCount} repos`;
+  const yearSuffix =
+    localActivity.yearFilter !== undefined ? ` · ${localActivity.yearFilter}` : '';
+  const sourceBadgeText = `Git local · ${repoLabel}${yearSuffix}`;
+  const hideYearSelect = localActivity.yearFilter !== undefined;
   const hiddenYearAttrs = hideYearSelect ? ' hidden' : '';
   const hiddenYearClass = hideYearSelect ? ' is-hidden' : '';
 
@@ -84,59 +70,29 @@ function buildSectionMarkup(username: string, localActivity?: LocalActivityData)
   return `
     <header class="gh-head" data-reveal>
       <div class="gh-hero">
-        <h2>Actividad <span class="gh-accent">${headingAccent}</span></h2>
+        <h2>Actividad <span class="gh-accent">Git local.</span></h2>
         <div class="gh-toolbar">
           <div class="gh-profile-inline">
-            <a id="profileLinkAvatar" href="${profileUrl}"${externalAttrs} class="gh-avatar-link">
-              <img id="userAvatar" src="${avatarSrc}" alt="${avatarAlt}" class="gh-avatar" width="26" height="26" />
+            <a href="#githubSection" class="gh-avatar-link">
+              <img src="${avatarSrc}" alt="Avatar local" class="gh-avatar" width="26" height="26" />
             </a>
-            <a id="profileLinkName" href="${profileUrl}"${externalAttrs} class="gh-profile-name">
-              <span id="displayName">${safeUser}</span>
+            <a href="#githubSection" class="gh-profile-name">
+              <span id="displayName">${safeName}</span>
             </a>
-            <span id="userHandleSub" class="gh-profile-sub${hiddenInLocalClass}"${hiddenInLocalAttrs}>@${safeUser}</span>
             <span id="dataSourceBadge" class="gh-source-badge px">${escapeHtml(sourceBadgeText)}</span>
           </div>
 
           <div class="gh-controls${hiddenYearClass}"${hiddenYearAttrs}>
-            <form id="userForm" class="gh-search-form${hiddenInLocalClass}" data-hide-in-embed${hiddenInLocalAttrs}>
-              <span class="gh-at-prefix px">@</span>
-              <input
-                id="usernameInput"
-                type="text"
-                value="${safeUser}"
-                placeholder="usuario..."
-                aria-label="Usuario de GitHub"
-                class="gh-search-input"
-              />
-              <button type="submit" title="Consultar usuario" aria-label="Consultar usuario" class="gh-search-submit">
-                ${PIXEL_SEARCH}
-              </button>
-            </form>
-
             <div class="gh-select-wrapper${hiddenYearClass}"${hiddenYearAttrs}>
               <select id="yearSelect" aria-label="Seleccionar período" class="gh-year-select">
                 <option value="last" selected>Último año</option>
               </select>
               <span class="gh-select-chevron" aria-hidden="true">${PIXEL_CHEVRON_DOWN}</span>
             </div>
-
-            <button id="refreshBtn" type="button" title="Recargar datos" aria-label="Recargar datos" class="ui-btn ui-icon-btn${hiddenInLocalClass}" data-hide-in-embed${hiddenInLocalAttrs}>
-              <span id="refreshIcon" class="gh-refresh-wrap">${PIXEL_REFRESH}</span>
-            </button>
-
-            <button id="copyEmbedBtn" type="button" title="Copiar código HTML para embeber" aria-label="Copiar código HTML para embeber" class="ui-btn ui-pill-btn${hiddenInLocalClass}" data-hide-in-embed${hiddenInLocalAttrs}>
-              ${PIXEL_CODE}
-              <span class="ui-btn-label">Embed</span>
-            </button>
           </div>
         </div>
       </div>
     </header>
-
-    <div id="statusBanner" class="gh-banner is-hidden" role="status" aria-live="polite">
-      <span id="statusBannerText"></span>
-      <button id="closeBannerBtn" type="button" class="gh-banner-close" aria-label="Cerrar aviso">&times;</button>
-    </div>
 
     <div id="ghRegularityBlock" class="overall gh-regularity" data-reveal aria-label="Calificación por regularidad de contribuciones">
       <div class="overall-head">
@@ -167,11 +123,10 @@ function buildSectionMarkup(username: string, localActivity?: LocalActivityData)
       <div id="ghRegularityTiers" class="tiers tiers-5" aria-hidden="true">
         ${tiersMarkup}
       </div>
-      <p id="ghRegularityNote" class="gh-reg-note is-hidden"></p>
     </div>
 
-    <div id="ghKpis" class="kpis" data-reveal aria-label="Estadísticas de GitHub">
-      <div class="kpi"><span>Contribuciones</span><b id="kpiTotal">—</b><small id="kpiTotalSub">cargando...</small></div>
+    <div id="ghKpis" class="kpis" data-reveal aria-label="Estadísticas de Git local">
+      <div class="kpi"><span>Contribuciones</span><b id="kpiTotal">—</b><small id="kpiTotalSub">&nbsp;</small></div>
       <div class="kpi"><span>Días activos</span><b id="kpiActiveDays">—</b><small id="kpiActiveDaysSub">&nbsp;</small></div>
       <div class="kpi"><span>Semanas activas</span><b id="kpiActiveWeeks">—</b><small id="kpiActiveWeeksSub">&nbsp;</small></div>
       <div class="kpi"><span>Racha actual</span><b id="kpiCurrentStreak">—</b><small id="kpiCurrentStreakSub">&nbsp;</small></div>
@@ -182,7 +137,7 @@ function buildSectionMarkup(username: string, localActivity?: LocalActivityData)
     <div class="gh-calendar-sec" data-reveal>
       <div class="sec-head">
         <span>Actividad diaria</span>
-        <em id="totalContributionsText">Consultando actividad de ${safeUser}...</em>
+        <em id="totalContributionsText"></em>
       </div>
 
       <div id="graphScrollWrapper" class="dg-scroll-wrapper custom-scrollbar">
@@ -202,7 +157,7 @@ function buildSectionMarkup(username: string, localActivity?: LocalActivityData)
               <span class="dg-weekday-hidden">Sáb</span>
             </div>
 
-            <div id="contributionsGrid" class="contrib-grid" role="grid" aria-label="Calendario de contribuciones de GitHub"></div>
+            <div id="contributionsGrid" class="contrib-grid" role="grid" aria-label="Calendario de actividad Git local"></div>
           </div>
         </div>
       </div>
@@ -234,36 +189,22 @@ function buildSectionMarkup(username: string, localActivity?: LocalActivityData)
 export function initGitHubSection(
   container: HTMLElement,
   options: GitHubSectionOptions
-): GitHubSectionController {
-  const localActivity = options.localActivity;
+): void {
+  const { localActivity } = options;
   const state: GitHubState = {
-    username: localActivity ? localActivity.displayName : options.initialUser,
+    username: localActivity.displayName,
     year: options.initialYear,
     source: 'primary',
     contributions: [],
     total: 0,
   };
 
-  container.innerHTML = buildSectionMarkup(state.username, localActivity);
+  container.innerHTML = buildSectionMarkup(localActivity);
 
   const $ = <T extends HTMLElement>(id: string): T =>
     container.querySelector(`#${id}`) as T;
 
-  const userForm = $<HTMLFormElement>('userForm');
-  const usernameInput = $<HTMLInputElement>('usernameInput');
   const yearSelect = $<HTMLSelectElement>('yearSelect');
-  const refreshBtn = $<HTMLButtonElement>('refreshBtn');
-  const refreshIcon = $<HTMLElement>('refreshIcon');
-  const copyEmbedBtn = $<HTMLButtonElement>('copyEmbedBtn');
-  const userAvatar = $<HTMLImageElement>('userAvatar');
-  const displayName = $<HTMLElement>('displayName');
-  const userHandleSub = $<HTMLElement>('userHandleSub');
-  const profileLinkAvatar = $<HTMLAnchorElement>('profileLinkAvatar');
-  const profileLinkName = $<HTMLAnchorElement>('profileLinkName');
-  const dataSourceBadge = $<HTMLElement>('dataSourceBadge');
-  const statusBanner = $<HTMLElement>('statusBanner');
-  const statusBannerText = $<HTMLElement>('statusBannerText');
-  const closeBannerBtn = $<HTMLButtonElement>('closeBannerBtn');
 
   const regularityBlock = $<HTMLElement>('ghRegularityBlock');
   const regularityIcon = $<HTMLElement>('ghRegularityIcon');
@@ -272,7 +213,6 @@ export function initGitHubSection(
   const regularityProgress = $<HTMLElement>('ghRegularityProgress');
   const regularityGrid = $<HTMLElement>('ghRegularityGrid');
   const regularityTiers = $<HTMLElement>('ghRegularityTiers');
-  const regularityNote = $<HTMLElement>('ghRegularityNote');
 
   const kpiTotal = $<HTMLElement>('kpiTotal');
   const kpiTotalSub = $<HTMLElement>('kpiTotalSub');
@@ -301,11 +241,9 @@ export function initGitHubSection(
     tooltipArrow: document.getElementById('tooltipArrow'),
   };
 
-  let activeAbortController: AbortController | null = null;
   let pendingScoreToAnimate: number | null = null;
   let scoreAnimatedForReveal = false;
 
-  // Registrar los bloques reveal (el de regularidad dispara el contador al mostrarse)
   container.querySelectorAll<HTMLElement>('[data-reveal]').forEach((el) => {
     if (el === regularityBlock) {
       options.reveal.observe(el, () => {
@@ -319,97 +257,9 @@ export function initGitHubSection(
     }
   });
 
-  function populateYearSelect(createdAtIso?: string): void {
-    const currentYear = new Date().getFullYear();
-    let startYear = currentYear - 4;
-
-    if (createdAtIso) {
-      const parsedYear = new Date(createdAtIso).getFullYear();
-      if (!Number.isNaN(parsedYear)) {
-        startYear = Math.min(currentYear, Math.max(GITHUB_LAUNCH_YEAR, parsedYear));
-      }
-    }
-
-    const fragment = document.createDocumentFragment();
-    const lastOption = document.createElement('option');
-    lastOption.value = 'last';
-    lastOption.textContent = 'Último año';
-    fragment.appendChild(lastOption);
-
-    for (let y = currentYear; y >= startYear; y--) {
-      const opt = document.createElement('option');
-      opt.value = String(y);
-      opt.textContent = String(y);
-      fragment.appendChild(opt);
-    }
-
-    const selectedYearNum = Number(state.year);
-    const hasSelected =
-      state.year === 'last' ||
-      (!Number.isNaN(selectedYearNum) && selectedYearNum <= currentYear && selectedYearNum >= startYear);
-
-    if (
-      !hasSelected &&
-      !createdAtIso &&
-      !Number.isNaN(selectedYearNum) &&
-      selectedYearNum >= GITHUB_LAUNCH_YEAR &&
-      selectedYearNum <= currentYear
-    ) {
-      const extraOpt = document.createElement('option');
-      extraOpt.value = String(selectedYearNum);
-      extraOpt.textContent = String(selectedYearNum);
-      fragment.appendChild(extraOpt);
-    }
-
-    yearSelect.innerHTML = '';
-    yearSelect.appendChild(fragment);
-
-    if (
-      hasSelected ||
-      (!createdAtIso &&
-        !Number.isNaN(selectedYearNum) &&
-        selectedYearNum >= GITHUB_LAUNCH_YEAR &&
-        selectedYearNum <= currentYear)
-    ) {
-      yearSelect.value = state.year;
-    } else {
-      state.year = 'last';
-      yearSelect.value = 'last';
-      options.onSyncUrl({ user: state.username, year: state.year });
-    }
-  }
-
-  function updateProfileHeaderBasic(username: string): void {
-    const url = `https://github.com/${encodeURIComponent(username)}`;
-    profileLinkAvatar.href = url;
-    profileLinkName.href = url;
-    displayName.textContent = username;
-    userHandleSub.textContent = `@${username}`;
-    userAvatar.src = `https://github.com/${encodeURIComponent(username)}.png`;
-  }
-
-  function updateSourceBadge(isAnnual: boolean): void {
-    if (isAnnual) {
-      dataSourceBadge.textContent = 'Historial anual';
-      dataSourceBadge.classList.remove('is-fallback');
-    } else {
-      dataSourceBadge.textContent = 'API Pública (90d)';
-      dataSourceBadge.classList.add('is-fallback');
-    }
-  }
-
-  function showBanner(message: string, type: 'info' | 'error' = 'info'): void {
-    statusBannerText.textContent = message;
-    statusBanner.classList.remove('is-hidden', 'is-error');
-    if (type === 'error') {
-      statusBanner.classList.add('is-error');
-    }
-  }
-
   function renderStats(stats: GitHubStats): void {
     const { regularity, streaks, busiestDay, weekdays, weekendSharePct } = stats;
 
-    // 1. Barra de Regularidad (7x52 verde GitHub inclinada) + icono pixel del nivel
     regularityIcon.innerHTML = renderRegularityTierIcon(regularity.grade, 28);
     regularityIcon.dataset.grade = regularity.grade;
     regularityLabel.textContent = regularity.label;
@@ -430,13 +280,6 @@ export function initGitHubSection(
       item.classList.toggle('is-active', item.dataset.grade === regularity.grade);
     });
 
-    if (regularity.isFallbackWindow) {
-      regularityNote.textContent = 'Calculado sobre la ventana reciente de 90 días (API pública de eventos).';
-      regularityNote.classList.remove('is-hidden');
-    } else {
-      regularityNote.classList.add('is-hidden');
-    }
-
     pendingScoreToAnimate = regularity.score;
     if (regularityBlock.classList.contains('is-revealed')) {
       scoreAnimatedForReveal = true;
@@ -445,7 +288,6 @@ export function initGitHubSection(
       regularityScore.textContent = `${regularity.score}%`;
     }
 
-    // 2. KPIs (3x2 estilo yearin.ai)
     kpiTotal.textContent = stats.total.toLocaleString('es-ES');
     kpiTotalSub.textContent =
       regularity.activeDays > 0
@@ -479,7 +321,6 @@ export function initGitHubSection(
       kpiBusiestSub.textContent = 'sin pico registrado';
     }
 
-    // 3. Desglose por día de la semana (Lun-Dom) con mini barras inclinadas de bloques (2x28)
     weekendShareEl.textContent = `${weekendSharePct}% en fines de semana`;
     weekdaysRows.innerHTML = weekdays
       .map((day, idx) => {
@@ -518,179 +359,10 @@ export function initGitHubSection(
       })
       .join('');
 
-    // Reasegurar que si ya estaba revelado, mantenga el estado limpio
     if (weekdaysBlock.classList.contains('is-revealed')) {
       weekdaysBlock.classList.add('is-revealed');
     }
   }
-
-  async function loadUserProfile(username: string, signal: AbortSignal, forceRefresh: boolean): Promise<void> {
-    try {
-      const profile = await fetchUserProfile(username, { signal, forceRefresh });
-      if (!profile || signal.aborted) return;
-
-      if (profile.avatar_url) {
-        userAvatar.src = profile.avatar_url;
-      }
-      displayName.textContent = profile.name || profile.login || username;
-      const reposInfo =
-        typeof profile.public_repos === 'number' ? ` · ${profile.public_repos} repos públicos` : '';
-      userHandleSub.textContent = `@${profile.login || username}${reposInfo}`;
-
-      if (profile.created_at) {
-        populateYearSelect(profile.created_at);
-      }
-    } catch (err) {
-      if ((err as Error)?.name === 'AbortError') return;
-    }
-  }
-
-  async function loadGitHubActivity(forceRefresh = false): Promise<void> {
-    if (activeAbortController) {
-      activeAbortController.abort();
-    }
-    const controller = new AbortController();
-    activeAbortController = controller;
-    const reqOptions = { signal: controller.signal, forceRefresh };
-
-    refreshIcon.classList.add('is-spinning');
-    statusBanner.classList.add('is-hidden');
-    renderCalendarSkeleton(calendarDom, state.username);
-    updateProfileHeaderBasic(state.username);
-    void loadUserProfile(state.username, controller.signal, forceRefresh);
-
-    try {
-      const { contributions, total } = await fetchAnnualContributions(
-        state.username,
-        state.year,
-        reqOptions
-      );
-
-      if (controller.signal.aborted) return;
-
-      state.source = 'primary';
-      state.contributions = contributions;
-      state.total = total;
-
-      updateSourceBadge(true);
-      renderCalendar(calendarDom, state, contributions, total);
-      renderStats(computeGitHubStats(contributions, total, { year: state.year, source: 'primary' }));
-    } catch (primaryError) {
-      if (controller.signal.aborted || (primaryError as Error)?.name === 'AbortError') {
-        return;
-      }
-
-      try {
-        const { contributions, total } = await fetchPublicEventsFallback(
-          state.username,
-          reqOptions
-        );
-
-        if (controller.signal.aborted) return;
-
-        state.source = 'fallback';
-        state.contributions = contributions;
-        state.total = total;
-
-        updateSourceBadge(false);
-        showBanner(
-          'Mostrando actividad reciente desde la API oficial de eventos públicos de GitHub (últimos 90 días).',
-          'info'
-        );
-        renderCalendar(calendarDom, state, contributions, total);
-        renderStats(computeGitHubStats(contributions, total, { year: state.year, source: 'fallback' }));
-      } catch (fallbackError) {
-        if (controller.signal.aborted || (fallbackError as Error)?.name === 'AbortError') {
-          return;
-        }
-
-        state.source = 'fallback';
-        if (fallbackError instanceof GitHubApiError && fallbackError.status === 404) {
-          showBanner(`No se encontró el usuario "${state.username}" en GitHub.`, 'error');
-        } else {
-          showBanner(
-            'No se pudo conectar con la API de GitHub en este momento (límite de peticiones alcanzado).',
-            'error'
-          );
-        }
-        renderEmptyCalendar(calendarDom, state);
-        renderStats(computeGitHubStats([], 0, { year: state.year, source: 'fallback' }));
-      }
-    } finally {
-      if (activeAbortController === controller) {
-        refreshIcon.classList.remove('is-spinning');
-      }
-    }
-  }
-
-  function copyEmbedSnippet(): void {
-    const baseUrl = window.location.href.split('?')[0];
-    const params = new URLSearchParams();
-    params.set('user', state.username);
-    if (state.year && state.year !== 'last') {
-      params.set('year', state.year);
-    }
-    params.set('theme', options.getThemeName());
-
-    const shareParam = options.getShareParam?.();
-    if (shareParam && options.sectionParam !== 'github') {
-      params.set('p', shareParam);
-    }
-    if (options.sectionParam) {
-      params.set('section', options.sectionParam);
-    } else if (!shareParam) {
-      params.set('section', 'github');
-    }
-    params.set('embed', '1');
-
-    const safeTitleUser = state.username.replace(/"/g, '&quot;');
-    const embedCode = `<iframe src="${baseUrl}?${params.toString()}" width="100%" height="680" frameborder="0" style="border-radius: 12px; overflow: hidden;" title="Actividad y regularidad en GitHub de ${safeTitleUser}"></iframe>`;
-
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard
-        .writeText(embedCode)
-        .then(() => options.showToast(`Código embed para @${state.username} copiado`))
-        .catch(() => fallbackCopy(embedCode));
-      return;
-    }
-
-    fallbackCopy(embedCode);
-  }
-
-  function fallbackCopy(text: string): void {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-      document.execCommand('copy');
-      options.showToast(`Código embed para @${state.username} copiado`);
-    } catch {
-      options.showToast('No se pudo copiar automáticamente');
-    } finally {
-      document.body.removeChild(textarea);
-    }
-  }
-
-  // Eventos de interacción
-  initCalendarEvents(calendarDom);
-
-  userAvatar.addEventListener('error', () => {
-    if (userAvatar.src.startsWith('data:image/svg+xml')) return;
-    userAvatar.src = buildInitialsAvatarDataUri(state.username);
-  });
-
-  userForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const nextUser = usernameInput.value.trim();
-    if (nextUser) {
-      state.username = nextUser;
-      options.onSyncUrl({ user: state.username, year: state.year });
-      void loadGitHubActivity();
-    }
-  });
 
   function populateLocalYearSelect(activity: LocalActivityData): void {
     const keys = Object.keys(activity.activityByYear);
@@ -748,24 +420,12 @@ export function initGitHubSection(
     );
   }
 
+  initCalendarEvents(calendarDom);
+
   yearSelect.addEventListener('change', (e) => {
     state.year = (e.target as HTMLSelectElement).value;
-    if (localActivity) {
-      renderLocalActivity(localActivity);
-      return;
-    }
-    options.onSyncUrl({ user: state.username, year: state.year });
-    void loadGitHubActivity();
+    renderLocalActivity(localActivity);
   });
-
-  if (!localActivity) {
-    refreshBtn.addEventListener('click', () => {
-      void loadGitHubActivity(true);
-    });
-
-    copyEmbedBtn.addEventListener('click', copyEmbedSnippet);
-  }
-  closeBannerBtn.addEventListener('click', () => statusBanner.classList.add('is-hidden'));
 
   calendarDom.graphScrollWrapper.addEventListener('scroll', () => hideTooltip(calendarDom), {
     passive: true,
@@ -782,27 +442,6 @@ export function initGitHubSection(
     { passive: true }
   );
 
-  // Inicialización y carga inmediata (local offline o GitHub API)
-  if (localActivity) {
-    populateLocalYearSelect(localActivity);
-    renderLocalActivity(localActivity);
-  } else {
-    populateYearSelect();
-    void loadGitHubActivity();
-  }
-
-  return {
-    setUser(username: string) {
-      if (localActivity) return;
-      const clean = username.trim();
-      if (!clean || clean === state.username) return;
-      state.username = clean;
-      usernameInput.value = clean;
-      options.onSyncUrl({ user: state.username, year: state.year });
-      void loadGitHubActivity();
-    },
-    getState() {
-      return { ...state };
-    },
-  };
+  populateLocalYearSelect(localActivity);
+  renderLocalActivity(localActivity);
 }

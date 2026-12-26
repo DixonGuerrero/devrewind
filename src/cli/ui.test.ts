@@ -279,7 +279,7 @@ describe('Fase 4: ui.ts (checklist, spinner y fallback sin TTY)', () => {
 
 describe('Fase 4: integración CLI (privacidad, --yes, vacío y --json)', () => {
   it('muestra aviso de privacidad y sale con 0 si no hay repos Git', () => {
-    const emptyDir = mkdtempSync(join(tmpdir(), 'devgrid-empty-ui-'));
+    const emptyDir = mkdtempSync(join(tmpdir(), 'devrecap-empty-ui-'));
     try {
       const out = execFileSync(cliPath, ['--dir', emptyDir, '--no-open'], {
         encoding: 'utf8',
@@ -292,7 +292,7 @@ describe('Fase 4: integración CLI (privacidad, --yes, vacío y --json)', () => 
   });
 
   it('--json ignora --port inválido porque no levanta servidor', () => {
-    const emptyDir = mkdtempSync(join(tmpdir(), 'devgrid-json-port-'));
+    const emptyDir = mkdtempSync(join(tmpdir(), 'devrecap-json-port-'));
     try {
       const raw = execFileSync(cliPath, ['--dir', emptyDir, '--port', 'invalid', '--json'], {
         encoding: 'utf8',
@@ -306,7 +306,7 @@ describe('Fase 4: integración CLI (privacidad, --yes, vacío y --json)', () => 
   });
 
   it('flujo con -y y --no-open imprime aviso, selección automática y resumen antes de servir', async () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'devgrid-ui-e2e-'));
+    const workspace = mkdtempSync(join(tmpdir(), 'devrecap-ui-e2e-'));
     const gitEnv: NodeJS.ProcessEnv = {
       ...process.env,
       GIT_CONFIG_GLOBAL: '/dev/null',
@@ -318,7 +318,7 @@ describe('Fase 4: integración CLI (privacidad, --yes, vacío y --json)', () => 
       mkdirSync(join(repoDir, 'src'), { recursive: true });
       execFileSync('git', ['init', '-q'], { cwd: repoDir, env: gitEnv });
       execFileSync('git', ['config', 'user.name', 'UI Tester'], { cwd: repoDir, env: gitEnv });
-      execFileSync('git', ['config', 'user.email', 'ui@devgrid.local'], { cwd: repoDir, env: gitEnv });
+      execFileSync('git', ['config', 'user.email', 'ui@devrecap.local'], { cwd: repoDir, env: gitEnv });
       writeFileSync(join(repoDir, 'src', 'index.ts'), 'export const ui = true;\n');
       execFileSync('git', ['add', '.'], { cwd: repoDir, env: gitEnv });
       execFileSync('git', ['commit', '-q', '-m', 'feat: ui'], {
@@ -332,7 +332,7 @@ describe('Fase 4: integración CLI (privacidad, --yes, vacío y --json)', () => 
 
       const child = spawn(
         process.execPath,
-        [cliPath, '--dir', workspace, '--author', 'ui@devgrid.local', '-y', '--port', '0', '--no-open'],
+        [cliPath, '--dir', workspace, '--author', 'ui@devrecap.local', '-y', '--port', '0', '--no-open'],
         { env: gitEnv, stdio: ['ignore', 'pipe', 'pipe'] }
       );
 

@@ -6,15 +6,15 @@ import { buildLocalPayload } from './score';
 import { DEFAULT_PORT, openBrowser, startLocalServer } from './server';
 import { createSpinner, printPrivacyNotice, promptRepoChecklist } from './ui';
 
-declare const DEVGRID_VERSION: string;
+declare const DEVRECAP_VERSION: string;
 
-const version = typeof DEVGRID_VERSION !== 'undefined' ? DEVGRID_VERSION : '0.0.0-dev';
+const version = typeof DEVRECAP_VERSION !== 'undefined' ? DEVRECAP_VERSION : '0.0.0-dev';
 
 function printHelp(defaultYear: number): void {
-  console.log(`devgrid v${version} — Analiza tu historial Git en local (100% offline)
+  console.log(`devrecap v${version} — Analiza tu historial Git en local (100% offline)
 
 Uso:
-  devgrid [opciones]
+  devrecap [opciones]
 
 Opciones:
   --dir <ruta>       Directorio raíz donde buscar repos .git (default: cwd)
@@ -71,7 +71,7 @@ async function run(): Promise<void> {
   });
 
   if (values.version) {
-    console.log(`devgrid v${version}`);
+    console.log(`devrecap v${version}`);
     return;
   }
 

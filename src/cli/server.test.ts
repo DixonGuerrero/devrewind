@@ -13,14 +13,14 @@ import {
   serializeJsonForHtmlScript,
   startLocalServer,
 } from './server';
-import type { LocalDevGridPayload } from './types';
+import type { LocalDevRecapPayload } from './types';
 
 const candidateRoot = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = existsSync(join(candidateRoot, 'package.json'))
   ? candidateRoot
   : resolve(candidateRoot, '..');
 
-function makePayload(overrides: Partial<LocalDevGridPayload> = {}): LocalDevGridPayload {
+function makePayload(overrides: Partial<LocalDevRecapPayload> = {}): LocalDevRecapPayload {
   return {
     mode: 'local-cli',
     generatedAt: '2026-12-22T12:00:00.000Z',
@@ -50,7 +50,7 @@ function makePayload(overrides: Partial<LocalDevGridPayload> = {}): LocalDevGrid
 }
 
 function createFixtureDist(): { root: string; distDir: string } {
-  const root = mkdtempSync(join(tmpdir(), 'devgrid-server-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'devrecap-server-test-'));
   const distDir = join(root, 'dist');
   mkdirSync(join(distDir, 'assets'), { recursive: true });
   mkdirSync(join(distDir, 'icons', 'typescript'), { recursive: true });
@@ -58,7 +58,7 @@ function createFixtureDist(): { root: string; distDir: string } {
   writeFileSync(join(root, 'secret.txt'), 'TOP_SECRET_OUTSIDE_DIST');
   writeFileSync(
     join(distDir, 'index.html'),
-    '<!doctype html><html><body><script id="devgrid-local-data" type="application/json"></script><script type="module" src="./assets/app.js"></script></body></html>'
+    '<!doctype html><html><body><script id="devrecap-local-data" type="application/json"></script><script type="module" src="./assets/app.js"></script></body></html>'
   );
   writeFileSync(join(distDir, 'assets', 'app.js'), 'console.log("ok");');
   writeFileSync(join(distDir, 'assets', 'app.css'), 'body{color:#fff}');
@@ -115,27 +115,27 @@ describe('Fase 3: server.ts (inyección segura y servidor 127.0.0.1)', () => {
     assert.equal(serialized.includes('\u2029'), false);
 
     const html = injectLocalPayloadIntoHtml(
-      '<html><body><script id="devgrid-local-data" type="application/json"></script></body></html>',
+      '<html><body><script id="devrecap-local-data" type="application/json"></script></body></html>',
       payload
     );
 
     const match = html.match(
-      /<script id="devgrid-local-data" type="application\/json">([\s\S]*?)<\/script>/
+      /<script id="devrecap-local-data" type="application\/json">([\s\S]*?)<\/script>/
     );
     assert.ok(match, 'debe contener el bloque script con datos inyectados');
-    const parsed = JSON.parse(match[1]) as LocalDevGridPayload;
+    const parsed = JSON.parse(match[1]) as LocalDevRecapPayload;
     assert.equal(parsed.displayName, trickyName);
 
     // Acepta comillas simples y sin comillas, y falla si falta el placeholder
     for (const tpl of [
-      "<html><script id='devgrid-local-data' type='application/json'></script></html>",
-      '<html><script id=devgrid-local-data type=application/json></script></html>',
+      "<html><script id='devrecap-local-data' type='application/json'></script></html>",
+      '<html><script id=devrecap-local-data type=application/json></script></html>',
     ]) {
       assert.match(injectLocalPayloadIntoHtml(tpl, payload), /"mode":"local-cli"/);
     }
     assert.throws(
       () => injectLocalPayloadIntoHtml('<html><body></body></html>', payload),
-      /devgrid-local-data/
+      /devrecap-local-data/
     );
 
     // Valida el dist/index.html real generado por Vite
@@ -143,7 +143,7 @@ describe('Fase 3: server.ts (inyección segura y servidor 127.0.0.1)', () => {
     assert.ok(existsSync(realIndexPath), 'dist/index.html debe existir');
     const realHtml = readFileSync(realIndexPath, 'utf8');
     const injectedReal = injectLocalPayloadIntoHtml(realHtml, payload);
-    assert.match(injectedReal, /<script id="devgrid-local-data" type="application\/json">/);
+    assert.match(injectedReal, /<script id="devrecap-local-data" type="application\/json">/);
     assert.equal(resolveDefaultDistDir(), join(repoRoot, 'dist'));
   });
 
@@ -375,7 +375,7 @@ describe('Fase 3: server.ts (inyección segura y servidor 127.0.0.1)', () => {
 
   it('CLI end-to-end: rechaza --port inválido y sirve la app real en 127.0.0.1 con --no-open hasta SIGTERM', async () => {
     const cliPath = join(repoRoot, 'dist', 'cli.js');
-    const workspace = mkdtempSync(join(tmpdir(), 'devgrid-cli-srv-'));
+    const workspace = mkdtempSync(join(tmpdir(), 'devrecap-cli-srv-'));
     const gitEnv: NodeJS.ProcessEnv = {
       ...process.env,
       GIT_CONFIG_GLOBAL: '/dev/null',
@@ -387,7 +387,7 @@ describe('Fase 3: server.ts (inyección segura y servidor 127.0.0.1)', () => {
       mkdirSync(join(repoDir, 'src'), { recursive: true });
       execFileSync('git', ['init', '-q'], { cwd: repoDir, env: gitEnv });
       execFileSync('git', ['config', 'user.name', 'Server Tester'], { cwd: repoDir, env: gitEnv });
-      execFileSync('git', ['config', 'user.email', 'srv@devgrid.local'], { cwd: repoDir, env: gitEnv });
+      execFileSync('git', ['config', 'user.email', 'srv@devrecap.local'], { cwd: repoDir, env: gitEnv });
       writeFileSync(join(repoDir, 'src', 'app.ts'), 'export const ok = true;\n');
       execFileSync('git', ['add', '.'], { cwd: repoDir, env: gitEnv });
       execFileSync('git', ['commit', '-q', '-m', 'feat: init'], {
@@ -412,7 +412,7 @@ describe('Fase 3: server.ts (inyección segura y servidor 127.0.0.1)', () => {
       // Arranque real con --port 0 --no-open
       const child = spawn(
         process.execPath,
-        [cliPath, '--dir', workspace, '--author', 'srv@devgrid.local', '--port', '0', '--no-open'],
+        [cliPath, '--dir', workspace, '--author', 'srv@devrecap.local', '--port', '0', '--no-open'],
         { env: gitEnv, stdio: ['ignore', 'pipe', 'pipe'] }
       );
 
@@ -463,10 +463,10 @@ describe('Fase 3: server.ts (inyección segura y servidor 127.0.0.1)', () => {
         assert.equal(okRes.headers['content-security-policy'], OFFLINE_CSP);
 
         const dataMatch = okRes.body.match(
-          /<script id="devgrid-local-data" type="application\/json">([\s\S]*?)<\/script>/
+          /<script id="devrecap-local-data" type="application\/json">([\s\S]*?)<\/script>/
         );
-        assert.ok(dataMatch, 'HTML real debe incluir #devgrid-local-data');
-        const payload = JSON.parse(dataMatch[1]) as LocalDevGridPayload;
+        assert.ok(dataMatch, 'HTML real debe incluir #devrecap-local-data');
+        const payload = JSON.parse(dataMatch[1]) as LocalDevRecapPayload;
         assert.equal(payload.mode, 'local-cli');
         assert.equal(payload.repoCount, 1);
         assert.equal(payload.displayName, 'srv');

@@ -28,7 +28,7 @@ async function buildTests() {
     platform: 'node',
     format: 'esm',
     target: 'node20',
-    define: { DEVGRID_VERSION: JSON.stringify(pkg.version) },
+    define: { DEVRECAP_VERSION: JSON.stringify(pkg.version) },
   });
 
   console.log(`Compiled ${entries.length} test file(s) → dist-test/`);
@@ -74,7 +74,7 @@ async function buildCli() {
     target: 'node20',
     minify: true,
     banner: { js: '#!/usr/bin/env node' },
-    define: { DEVGRID_VERSION: JSON.stringify(pkg.version) },
+    define: { DEVRECAP_VERSION: JSON.stringify(pkg.version) },
   });
 
   chmodSync(outfile, 0o755);

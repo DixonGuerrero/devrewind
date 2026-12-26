@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import type { LocalActivityData, LocalDevGridPayload } from './types';
+import type { LocalActivityData, LocalDevRecapPayload } from './types';
 
-declare const DEVGRID_VERSION: string;
+declare const DEVRECAP_VERSION: string;
 
 const candidateRoot = fileURLToPath(new URL('..', import.meta.url));
 const root = existsSync(join(candidateRoot, 'package.json'))
@@ -32,13 +32,13 @@ describe('Fase 1: infraestructura y build del CLI', () => {
 
   it('expone la configuración de paquete CLI en package.json', () => {
     assert.equal(pkg.type, 'module');
-    assert.equal(pkg.bin?.devgrid, 'dist/cli.js');
+    assert.equal(pkg.bin?.devrecap, 'dist/cli.js');
     assert.ok(pkg.files?.includes('dist'));
     assert.equal(pkg.engines?.node, '>=20');
   });
 
-  it('genera dist/cli.js ejecutable con shebang e inyecta DEVGRID_VERSION', () => {
-    assert.equal(DEVGRID_VERSION, pkg.version);
+  it('genera dist/cli.js ejecutable con shebang e inyecta DEVRECAP_VERSION', () => {
+    assert.equal(DEVRECAP_VERSION, pkg.version);
     assert.ok(existsSync(cliPath), 'dist/cli.js debe existir');
 
     const content = readFileSync(cliPath, 'utf8');
@@ -63,7 +63,7 @@ describe('Fase 1: infraestructura y build del CLI', () => {
   });
 
   it('ejecuta el binario directamente y responde a --version, -v, --help y -h', () => {
-    const expectedVersion = `devgrid v${pkg.version}`;
+    const expectedVersion = `devrecap v${pkg.version}`;
 
     const outLong = execFileSync(cliPath, ['--version'], { encoding: 'utf8' }).trim();
     assert.equal(outLong, expectedVersion);
@@ -87,7 +87,7 @@ describe('Fase 1: infraestructura y build del CLI', () => {
   });
 
   it('ejecuta --json end-to-end sobre un workspace Git temporal con --dir, --depth y --author', () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'devgrid-cli-e2e-'));
+    const workspace = mkdtempSync(join(tmpdir(), 'devrecap-cli-e2e-'));
     const gitEnv: NodeJS.ProcessEnv = {
       ...process.env,
       GIT_CONFIG_GLOBAL: '/dev/null',
@@ -99,7 +99,7 @@ describe('Fase 1: infraestructura y build del CLI', () => {
       mkdirSync(join(repoDir, 'src'), { recursive: true });
       execFileSync('git', ['init', '-q'], { cwd: repoDir, env: gitEnv });
       execFileSync('git', ['config', 'user.name', 'CLI Tester'], { cwd: repoDir, env: gitEnv });
-      execFileSync('git', ['config', 'user.email', 'tester@devgrid.local'], { cwd: repoDir, env: gitEnv });
+      execFileSync('git', ['config', 'user.email', 'tester@devrecap.local'], { cwd: repoDir, env: gitEnv });
 
       writeFileSync(join(repoDir, 'src', 'index.ts'), 'export const answer: number = 42;\n');
       execFileSync('git', ['add', '.'], { cwd: repoDir, env: gitEnv });
@@ -123,9 +123,9 @@ describe('Fase 1: infraestructura y build del CLI', () => {
         env: {
           ...gitEnv,
           GIT_AUTHOR_NAME: 'CLI Tester',
-          GIT_AUTHOR_EMAIL: 'tester@devgrid.local',
+          GIT_AUTHOR_EMAIL: 'tester@devrecap.local',
           GIT_COMMITTER_NAME: 'CLI Tester',
-          GIT_COMMITTER_EMAIL: 'tester@devgrid.local',
+          GIT_COMMITTER_EMAIL: 'tester@devrecap.local',
           GIT_AUTHOR_DATE: '2026-11-21T12:00:00Z',
           GIT_COMMITTER_DATE: '2026-11-21T12:00:00Z',
         },
@@ -133,11 +133,11 @@ describe('Fase 1: infraestructura y build del CLI', () => {
 
       const raw = execFileSync(
         cliPath,
-        ['--dir', workspace, '--depth', '1', '--author', 'tester@devgrid.local', '--json'],
+        ['--dir', workspace, '--depth', '1', '--author', 'tester@devrecap.local', '--json'],
         { encoding: 'utf8', env: gitEnv }
       );
 
-      const payload = JSON.parse(raw) as LocalDevGridPayload;
+      const payload = JSON.parse(raw) as LocalDevRecapPayload;
       assert.equal(payload.mode, 'local-cli');
       assert.equal(payload.repoCount, 1);
       assert.equal(payload.yearFilter, new Date().getFullYear());
@@ -149,18 +149,18 @@ describe('Fase 1: infraestructura y build del CLI', () => {
 
       const rawAll = execFileSync(
         cliPath,
-        ['--dir', workspace, '--depth', '1', '--author', 'tester@devgrid.local', '--year', 'all', '--json'],
+        ['--dir', workspace, '--depth', '1', '--author', 'tester@devrecap.local', '--year', 'all', '--json'],
         { encoding: 'utf8', env: gitEnv }
       );
-      const payloadAll = JSON.parse(rawAll) as LocalDevGridPayload;
+      const payloadAll = JSON.parse(rawAll) as LocalDevRecapPayload;
       assert.equal(payloadAll.yearFilter, undefined);
 
       const rawYear2025 = execFileSync(
         cliPath,
-        ['--dir', workspace, '--depth', '1', '--author', 'tester@devgrid.local', '--year', '2025', '--json'],
+        ['--dir', workspace, '--depth', '1', '--author', 'tester@devrecap.local', '--year', '2025', '--json'],
         { encoding: 'utf8', env: gitEnv }
       );
-      const payload2025 = JSON.parse(rawYear2025) as LocalDevGridPayload;
+      const payload2025 = JSON.parse(rawYear2025) as LocalDevRecapPayload;
       assert.equal(payload2025.activityByYear['2025'].total, 0);
       assert.equal(payload2025.profile.skills.length, 0);
       assert.match(payload2025.profile.subtitle, /· 2025$/);
@@ -176,7 +176,7 @@ describe('Fase 1: infraestructura y build del CLI', () => {
     }
   });
 
-  it('valida los contratos LocalActivityData y LocalDevGridPayload', () => {
+  it('valida los contratos LocalActivityData y LocalDevRecapPayload', () => {
     const activity: LocalActivityData = {
       displayName: 'Dev Local',
       repoCount: 3,
@@ -188,7 +188,7 @@ describe('Fase 1: infraestructura y build del CLI', () => {
       },
     };
 
-    const payload: LocalDevGridPayload = {
+    const payload: LocalDevRecapPayload = {
       mode: 'local-cli',
       generatedAt: '2026-12-22T00:00:00.000Z',
       repoCount: activity.repoCount,

@@ -12,7 +12,6 @@ import {
 } from '../shared/blockGrid';
 import type { RevealController } from '../shared/reveal';
 import { SENIORITY_TIERS, resolveOverallSummary, resolveSeniorityTier } from './seniority';
-import { SKILLS_DATA } from './skills.data';
 import type { SkillItem, SkillsConfig } from './types';
 
 function renderSkillIcon(skill: SkillItem, safeName: string): string {
@@ -129,7 +128,7 @@ function buildStackMarkup(config: SkillsConfig): string {
 export function mountStackSection(
   container: HTMLElement,
   reveal: RevealController,
-  config: SkillsConfig = SKILLS_DATA
+  config: SkillsConfig
 ): void {
   const overall = resolveOverallSummary(config);
   container.innerHTML = buildStackMarkup(config);

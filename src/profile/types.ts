@@ -3,23 +3,17 @@ import type { SeniorityTier } from '../skills/types';
 export interface RawProfileSkill {
   name: string;
   level: number;
-  /** Detalle opcional mostrado en modo local (ej. '37 commits · 3 repos') */
+  /** Detalle mostrado en el recap (ej. '37 commits · 3 repos') */
   detail?: string;
 }
 
 export interface UserProfileData {
-  /** Usuario de GitHub sin '@' (opcional si el usuario no indicó uno) */
+  /** Nombre para mostrar del autor */
   user: string;
-  /** Subtítulo / rol corto del perfil */
+  /** Subtítulo / resumen corto del recap */
   subtitle: string;
-  /** Nivel general opcional ('Junior' | 'Mid' | 'Semi Senior' | 'Senior'); omitir para cálculo automático */
+  /** Nivel general calculado ('Junior' | 'Mid' | 'Semi Senior' | 'Senior') */
   overallTier?: SeniorityTier;
-  /** Lista de tecnologías con su nivel 0-100 */
+  /** Lista de tecnologías con su porcentaje de uso 0-100 */
   skills: RawProfileSkill[];
 }
-
-export type ProfileSource = 'default' | 'local' | 'shared';
-
-export type ParseResult =
-  | { ok: true; profile: UserProfileData }
-  | { ok: false; error: string };

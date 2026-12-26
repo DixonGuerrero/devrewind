@@ -78,7 +78,7 @@ function emptyManifest(overrides: Partial<ManifestSnapshot> = {}): ManifestSnaps
 
 describe('Fase 2: discover.ts', () => {
   it('detecta repos normales (.git carpeta), worktrees/submódulos (.git archivo) e ignora node_modules', () => {
-    const root = mkdtempSync(join(tmpdir(), 'devgrid-discover-'));
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-discover-'));
     try {
       mkdirSync(join(root, 'repo-normal', '.git'), { recursive: true });
       mkdirSync(join(root, 'nested', 'repo-worktree'), { recursive: true });
@@ -102,7 +102,7 @@ describe('Fase 2: discover.ts', () => {
   });
 
   it('respeta maxDepth, ignora symlinks, no desciende dentro de un repo y tolera rutas inexistentes', () => {
-    const root = mkdtempSync(join(tmpdir(), 'devgrid-depth-'));
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-depth-'));
     try {
       mkdirSync(join(root, 'lvl1', '.git'), { recursive: true });
       mkdirSync(join(root, 'lvl1', 'nested-inside-repo', '.git'), { recursive: true });
@@ -130,7 +130,7 @@ describe('Fase 2: discover.ts', () => {
   });
 
   it('readGitIdentity lee git config local y deduplica extraAuthors sin distinguir mayúsculas', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'devgrid-id-'));
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-id-'));
     try {
       initGitRepo(root, 'Dixon Local', 'dixon@work.dev');
 
@@ -424,7 +424,7 @@ describe('Fase 2: scan.ts (parser, filtros, evidencia y calendario)', () => {
   });
 
   it('readManifestSnapshot lee manifiestos reales y tolera package.json corrupto', () => {
-    const root = mkdtempSync(join(tmpdir(), 'devgrid-manifest-'));
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-manifest-'));
     try {
       const validRepo = join(root, 'valid');
       mkdirSync(join(validRepo, '.github', 'workflows'), { recursive: true });
@@ -459,7 +459,7 @@ describe('Fase 2: scan.ts (parser, filtros, evidencia y calendario)', () => {
 
 describe('Fase 2: integración con repos Git reales (scanRepositories)', () => {
   it('escanea repos reales, filtra por múltiples autores, omite merges y tolera repos vacíos', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'devgrid-git-int-'));
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-git-int-'));
     try {
       const repo1 = join(root, 'web-app');
       initGitRepo(repo1, 'Alice', 'alice+work@example.com');
@@ -529,7 +529,7 @@ describe('Fase 2: integración con repos Git reales (scanRepositories)', () => {
   });
 
   it('filterReposByYear conserva solo los repos con commits del autor en el año indicado', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'devgrid-filter-year-'));
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-filter-year-'));
     try {
       const repo2026 = join(root, 'repo-2026');
       initGitRepo(repo2026, 'Alice', 'alice@example.com');
@@ -594,7 +594,7 @@ describe('Fase 2: score.ts (calibración por experiencia y escala logarítmica)'
     assert.ok(seniorScore > juniorScore && seniorScore <= 95);
   });
 
-  it('genera un LocalDevGridPayload limpio y ordenado por nivel', () => {
+  it('genera un LocalDevRecapPayload limpio y ordenado por nivel', () => {
     const now = new Date(2026, 11, 22);
     const scan = aggregateRepoLogs(
       [

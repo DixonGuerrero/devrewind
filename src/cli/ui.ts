@@ -98,9 +98,9 @@ export function printPrivacyNotice(
   stream: Pick<NodeJS.WriteStream, 'write' | 'isTTY'> = process.stdout
 ): void {
   if (stream.isTTY) {
-    stream.write(`\x1b[1mdevgrid v${version}\x1b[0m \x1b[2m— ${PRIVACY_NOTICE}\x1b[0m\n`);
+    stream.write(`\x1b[1mdevrecap v${version}\x1b[0m \x1b[2m— ${PRIVACY_NOTICE}\x1b[0m\n`);
   } else {
-    stream.write(`devgrid v${version} — ${PRIVACY_NOTICE}\n`);
+    stream.write(`devrecap v${version} — ${PRIVACY_NOTICE}\n`);
   }
 }
 
