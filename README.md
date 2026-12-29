@@ -1,14 +1,16 @@
 # DevRecap
 
-CLI local (**0 dependencias en runtime**, Node `>=20` y `git` en `PATH`) que genera un **recap anual interactivo** de tu actividad Git y tecnologías reales analizando tus repositorios locales, con una UI estática en **Vanilla TypeScript + Vite** (tipografía **Geist Pixel Square** + **Geist Variable**, tema **Dark / Light** e iconos oficiales **Devicon** servidos 100% en local).
+CLI local (**0 dependencias en runtime**, Node `>=20` y `git` en `PATH`) que genera un **recap anual interactivo** de tu actividad Git, tecnologías y hábitos de código analizando tus repositorios locales, con una UI estática en **Vanilla TypeScript + Vite** (tipografía **Geist Pixel Square** + **Geist Variable**, tema **Dark / Light** e iconos oficiales **Devicon** servidos 100% en local).
 
 ## Características
 
-- **Privacidad estricta (100% offline)**: ningún dato sale de tu computador. El servidor se enlaza exclusivamente a `127.0.0.1` (nunca `0.0.0.0`), protege el acceso con un token efímero por sesión (`?key=`), valida `Host`/`Origin`/`Sec-Fetch-Site`, aplica CSP 100% offline y sirve los 79 SVGs de tecnologías desde `dist/icons/`. El payload inyectado solo contiene tecnologías, conteos diarios, nombre para mostrar y número de repos (nunca nombres/rutas de repos, mensajes de commit ni correos).
-- **Recap anual de tecnologías (`#stack`)**:
-  - **Nivel general (`7×52`)** con espectro visible e inclinación (`/`), calculado con techo calibrado por antigüedad y meses activos reales.
-  - **Uso por tecnología (`3×52`)** con cuota real del período (`50%` commits + `50%` líneas, excluyendo `Git`), mostrando `commits · repos` e iconos oficiales locales.
-- **Actividad Git local (`#github`)**:
+- **Privacidad estricta (100% offline)**: ningún dato sale de tu computador. El servidor se enlaza exclusivamente a `127.0.0.1` (nunca `0.0.0.0`), protege el acceso con un token efímero por sesión (`?key=`), valida `Host`/`Origin`/`Sec-Fetch-Site`, aplica CSP 100% offline y sirve los 79 SVGs de tecnologías desde `dist/icons/`. El payload inyectado solo contiene tecnologías, conteos agregados (diarios, mensuales y por hora), nombre para mostrar y número de repos (nunca nombres/rutas de repos, mensajes de commit ni correos).
+- **Recap anual de tecnologías y hábitos (`#stackSection`)**:
+  - **Podio Top 3 (`#1`, `#2`, `#3`)** con las tecnologías líderes del período, porcentaje de cuota, `commits · repos` e iconos oficiales.
+  - **Pulso mensual (`Ene → Dic`)** con 12 columnas de bloques coloreadas según la tecnología `#1` dominante de cada mes, mes pico y tooltips detallados.
+  - **Horario de código (`24h`)** dividido en 4 franjas (`Madrugada`, `Mañana`, `Tarde` y `Noche`) usando la hora local real de cada commit, con hora pico exacta y desglose hora por hora.
+  - **Uso por tecnología (`3×52`)** con cuota real del período (`50%` commits + `50%` líneas, excluyendo `Git`), mostrando `commits · repos` e iconos locales.
+- **Actividad Git local (`#githubSection`)**:
   - **Regularidad (`S / A / B / C / D`)** con barra verde `7×52` e iconos pixel-art de 24×24.
   - **KPIs `3×2`** (Contribuciones, Días activos, Semanas activas, Racha actual, Racha máxima y Día pico).
   - **Calendario interactivo `7×53`** con navegación por teclado (`Arrow*`, `Home`, `End`, `Escape`) y tooltips flotantes.
@@ -55,7 +57,8 @@ El servidor se cierra con `Ctrl+C` (`SIGINT`/`SIGTERM`) o automáticamente tras 
 
 ```text
 DevRecap/
-├── index.html                  # UI local del recap (#stack + #github)
+├── LICENSE                     # Licencia MIT
+├── index.html                  # UI local del recap (#stackSection + #githubSection)
 ├── vite.config.ts              # Build estático con rutas relativas (base: './')
 ├── tsconfig.json               # Configuración estricta de TypeScript (UI)
 ├── tsconfig.cli.json           # Configuración estricta de TypeScript (CLI)
@@ -71,22 +74,23 @@ DevRecap/
     │   ├── pixelIcons.ts       # Iconos pixel-art 24x24 (regularidad y controles)
     │   └── reveal.ts           # IntersectionObserver one-shot (unobserve)
     ├── profile/
-    │   ├── types.ts            # Tipos del resumen técnico y skills
+    │   ├── types.ts            # Tipos del perfil técnico y skills
     │   └── catalog.ts          # Catálogo (+75 tecnologías) resuelto a iconos SVG locales
     ├── skills/
-    │   ├── types.ts            # Tipos de tecnologías y niveles
-    │   ├── seniority.ts        # Cálculo del resumen general
-    │   └── section.ts          # Renderizado de la sección #stack (uso por tecnología)
+    │   ├── types.ts            # Tipos de tecnologías, series mensuales y horario 24h
+    │   ├── recapInsights.ts    # Cálculo puro de Podio Top 3, pulso mensual y franjas horarias
+    │   ├── seniority.ts        # Utilidad de respaldo para etiquetas de nivel
+    │   └── section.ts          # Renderizado de #stackSection (podio, pulso, horario y tecnologías)
     ├── github/
     │   ├── types.ts            # Tipos de contribuciones, regularidad y estadísticas locales
     │   ├── stats.ts            # Cálculo puro de rachas, regularidad (S-D) y desglose semanal
     │   ├── calendar.ts         # Calendario 7x53, delegación de eventos, teclado y tooltip
-    │   └── section.ts          # Controlador de #github en modo Git local
+    │   └── section.ts          # Controlador de #githubSection en modo Git local
     └── cli/
         ├── types.ts            # Contrato LocalDevRecapPayload
         ├── discover.ts         # Identidad Git y descubrimiento de repos (.git dir/archivo)
-        ├── scan.ts             # Parser git log, evidencia por manifiesto, filtro --year y calendario
-        ├── score.ts            # Techo calibrado y cuota real de uso por tecnología
+        ├── scan.ts             # Parser git log (%aI), evidencia por manifiesto, meses, horas y calendario
+        ├── score.ts            # Cuota real de uso por tecnología y construcción del payload
         ├── server.ts           # Servidor HTTP 127.0.0.1, ?key=, CSP offline y apertura de navegador
         ├── ui.ts               # Aviso de privacidad, checklist interactivo y spinner con fallback
         ├── main.ts             # Entrypoint y flags del CLI
@@ -102,3 +106,7 @@ npm run build:cli  # Compila la UI, dist/cli.js y copia todos los SVGs locales
 npm run cli        # Ejecuta build:cli y arranca el CLI local
 npm test           # Compila y ejecuta todas las pruebas con node --test
 ```
+
+## Licencia
+
+MIT © Dixon Guerrero
