@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ContributionDay, ContributionsResponse } from '../github/types';
+import type { MonthlyTechPoint } from '../skills/types';
 import type { DiscoveredRepo } from './discover';
 
 const execFileAsync = promisify(execFile);
@@ -95,6 +96,7 @@ export interface ParsedCommit {
   hash: string;
   date: string; // YYYY-MM-DD
   email: string;
+  hour?: number; // 0..23 en zona horaria local del autor al hacer commit
   files: ParsedFileChange[];
 }
 
@@ -125,6 +127,8 @@ export interface ScanResult {
   firstCommitDate: string | null;
   activeMonthsCount?: number;
   yearFilter?: number;
+  monthlySeries?: MonthlyTechPoint[];
+  hourlyCommits?: number[];
   techSignals: Map<string, TechSignal>;
   activityByYear: Record<string, ContributionsResponse>;
 }
@@ -227,9 +231,23 @@ export function parseGitLogOutput(raw: string): ParsedCommit[] {
     if (!line) continue;
 
     if (line.startsWith(COMMIT_MARKER)) {
-      const [hash, date, email = ''] = line.slice(COMMIT_MARKER.length).split('|');
+      const [hash, date, email = '', isoTimestamp = ''] = line
+        .slice(COMMIT_MARKER.length)
+        .split('|');
       if (hash && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) {
-        current = { hash, date, email: email.trim(), files: [] };
+        const hourMatch = /T(\d{2}):/.exec(isoTimestamp);
+        const parsedHour = hourMatch ? Number.parseInt(hourMatch[1], 10) : NaN;
+        const hour =
+          Number.isInteger(parsedHour) && parsedHour >= 0 && parsedHour <= 23
+            ? parsedHour
+            : undefined;
+        current = {
+          hash,
+          date,
+          email: email.trim(),
+          ...(hour !== undefined ? { hour } : {}),
+          files: [],
+        };
         commits.push(current);
       } else {
         current = null;
@@ -646,7 +664,7 @@ async function runGitLog(repoPath: string, authors: readonly string[]): Promise<
     '--use-mailmap',
     '--no-merges',
     '--date=short',
-    `--format=${COMMIT_MARKER}%H|%ad|%aE`,
+    `--format=${COMMIT_MARKER}%H|%ad|%aE|%aI`,
     '--numstat',
   ];
 
@@ -752,6 +770,30 @@ export function aggregateRepoLogs(
     yearFilter !== undefined ? yearStart! : hasRecentWindow ? cutoff24m : '0000-01-01';
 
   const techSignals = new Map<string, TechSignal>();
+  const hourlyCommits = Array<number>(24).fill(0);
+  const monthCommits = new Map<string, number>();
+  const monthTechStats = new Map<
+    string,
+    Map<string, { commits: number; lines: number }>
+  >();
+
+  const recordMonthTech = (
+    month: string,
+    tech: string,
+    commitsDelta: number,
+    linesDelta: number
+  ) => {
+    let perMonth = monthTechStats.get(month);
+    if (!perMonth) {
+      perMonth = new Map();
+      monthTechStats.set(month, perMonth);
+    }
+    const prev = perMonth.get(tech) ?? { commits: 0, lines: 0 };
+    perMonth.set(tech, {
+      commits: prev.commits + commitsDelta,
+      lines: prev.lines + linesDelta,
+    });
+  };
 
   for (const repo of retainedRepos) {
     const windowCommits = repo.commits.filter((c) => c.date >= stackWindowStart);
@@ -766,6 +808,10 @@ export function aggregateRepoLogs(
       const month = commit.date.slice(0, 7);
       const isRecent = commit.date >= cutoff6m;
       repoActiveMonths.add(month);
+      monthCommits.set(month, (monthCommits.get(month) ?? 0) + 1);
+      if (commit.hour !== undefined && commit.hour >= 0 && commit.hour <= 23) {
+        hourlyCommits[commit.hour]++;
+      }
       if (isRecent) repoRecentCommits++;
 
       // Acumular líneas válidas del commit por lenguaje y aplicar tope de 5.000 líneas por commit
@@ -792,12 +838,14 @@ export function aggregateRepoLogs(
       repoCappedLinesTotal += cappedCommitTotal;
 
       for (const [tech, rawLines] of rawLangLines) {
+        const scaledLines = Math.round(rawLines * scale);
         const sig = ensureSignal(techSignals, tech);
         sig.commits++;
-        sig.lines += Math.round(rawLines * scale);
+        sig.lines += scaledLines;
         sig.activeMonths.add(month);
         sig.repos.add(repo.repoId);
         if (isRecent) sig.recentCommits++;
+        recordMonthTech(month, tech, 1, scaledLines);
       }
 
       // Git se registra automáticamente con cada commit del autor
@@ -823,11 +871,87 @@ export function aggregateRepoLogs(
       const sig = ensureSignal(techSignals, tech);
       sig.commits += Math.max(1, Math.round(windowCommits.length * commitWeight));
       sig.lines += Math.round(repoCappedLinesTotal * lineWeight);
-      for (const m of repoActiveMonths) sig.activeMonths.add(m);
+      for (const m of repoActiveMonths) {
+        sig.activeMonths.add(m);
+        if (!monthTechStats.has(m)) {
+          recordMonthTech(m, tech, 1, 1);
+        }
+      }
       sig.repos.add(repo.repoId);
       sig.recentCommits += Math.round(repoRecentCommits * commitWeight);
     }
   }
+
+  // Construir los 12 meses cronológicos del período (Ene..Dic si hay --year, o últimos 12m activos)
+  const monthKeys: string[] = (() => {
+    if (yearFilter !== undefined) {
+      return Array.from(
+        { length: 12 },
+        (_, idx) => `${yearFilter}-${String(idx + 1).padStart(2, '0')}`
+      );
+    }
+
+    const trailing12: string[] = [];
+    for (let offset = 11; offset >= 0; offset--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - offset, 1);
+      trailing12.push(
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      );
+    }
+
+    if (
+      monthCommits.size === 0 ||
+      trailing12.some((m) => (monthCommits.get(m) ?? 0) > 0)
+    ) {
+      return trailing12;
+    }
+
+    const latestActive = [...monthCommits.keys()].sort().pop()!;
+    const fallbackYear = latestActive.slice(0, 4);
+    return Array.from(
+      { length: 12 },
+      (_, idx) => `${fallbackYear}-${String(idx + 1).padStart(2, '0')}`
+    );
+  })();
+
+  const monthlySeries: MonthlyTechPoint[] = monthKeys.map((month) => {
+    const commits = monthCommits.get(month) ?? 0;
+    if (commits <= 0) {
+      return { month, commits: 0, topTech: null };
+    }
+
+    const perTech = monthTechStats.get(month);
+    if (!perTech || perTech.size === 0) {
+      return { month, commits, topTech: 'Git' };
+    }
+
+    const entries = [...perTech.entries()];
+    const sumC = entries.reduce((acc, [, v]) => acc + v.commits, 0);
+    const sumL = entries.reduce((acc, [, v]) => acc + v.lines, 0);
+
+    let bestTech = entries[0][0];
+    let bestScore = -1;
+    let bestCommits = -1;
+    let bestLines = -1;
+
+    for (const [tech, stat] of entries) {
+      const cShare = sumC > 0 ? stat.commits / sumC : 0;
+      const lShare = sumL > 0 ? stat.lines / sumL : cShare;
+      const score = 0.5 * cShare + 0.5 * lShare;
+      if (
+        score > bestScore ||
+        (score === bestScore && stat.commits > bestCommits) ||
+        (score === bestScore && stat.commits === bestCommits && stat.lines > bestLines)
+      ) {
+        bestTech = tech;
+        bestScore = score;
+        bestCommits = stat.commits;
+        bestLines = stat.lines;
+      }
+    }
+
+    return { month, commits, topTech: bestTech };
+  });
 
   const activityByYear = buildActivityByYear(dailyCounts, today);
   if (yearFilter !== undefined) {
@@ -852,6 +976,8 @@ export function aggregateRepoLogs(
     totalCommits,
     firstCommitDate,
     activeMonthsCount: allActiveMonths.size,
+    monthlySeries,
+    hourlyCommits,
     ...(yearFilter !== undefined ? { yearFilter } : {}),
     techSignals,
     activityByYear,

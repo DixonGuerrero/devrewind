@@ -161,6 +161,13 @@ export function buildLocalPayload(
     displayName,
     overallLevel,
     ...(scan.yearFilter !== undefined ? { yearFilter: scan.yearFilter } : {}),
+    insights: {
+      monthlySeries: scan.monthlySeries ?? [],
+      hourlyCommits:
+        Array.isArray(scan.hourlyCommits) && scan.hourlyCommits.length === 24
+          ? [...scan.hourlyCommits]
+          : Array<number>(24).fill(0),
+    },
     profile: {
       user: displayName,
       subtitle,

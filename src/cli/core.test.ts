@@ -22,6 +22,12 @@ import {
   type ManifestSnapshot,
 } from './scan';
 import { buildLocalPayload, inferExperienceCeiling, scoreTechnology } from './score';
+import {
+  PULSE_BRICK_ROWS,
+  computeMonthlyPulse,
+  computeScheduleSummary,
+  formatHour12,
+} from '../skills/recapInsights';
 
 const ISOLATED_GIT_ENV: NodeJS.ProcessEnv = {
   ...process.env,
@@ -733,5 +739,72 @@ describe('Fase 2: score.ts (calibración por experiencia y escala logarítmica)'
     );
 
     assert.equal(gitOnlyPayload.profile.subtitle, 'Análisis local · 1 repo local');
+  });
+
+  it('extrae pulso mensual por tecnología (Ene-Dic) y horario local de código (24h)', () => {
+    const rawWithIso = [
+      '__C__h1|2026-03-10|dixon@example.com|2026-03-10T22:15:00-05:00',
+      '120\t10\tsrc/Main.java',
+      '',
+      '__C__h2|2026-12-20|dixon@example.com|2026-12-20T22:45:00-05:00',
+      '300\t20\tsrc/app.ts',
+      '',
+      '__C__h3|2026-12-21|dixon@example.com|2026-12-21T09:30:00-05:00',
+      '180\t15\tsrc/utils.ts',
+    ].join('\n');
+
+    const parsed = parseGitLogOutput(rawWithIso);
+    assert.equal(parsed.length, 3);
+    // Preserva la hora local exacta del autor (-05:00 => 22h y 09h, sin desplazar a UTC)
+    assert.equal(parsed[0].hour, 22);
+    assert.equal(parsed[1].hour, 22);
+    assert.equal(parsed[2].hour, 9);
+
+    const now = new Date(2026, 11, 28);
+    const scan = aggregateRepoLogs(
+      [{ repoId: 'r1', manifest: emptyManifest(), commits: parsed }],
+      { now, year: 2026 }
+    );
+
+    const payload = buildLocalPayload(scan, 'Dixon', now);
+    assert.ok(payload.insights);
+    assert.equal(payload.insights.monthlySeries.length, 12);
+
+    const march = payload.insights.monthlySeries.find((m) => m.month === '2026-03');
+    const dec = payload.insights.monthlySeries.find((m) => m.month === '2026-12');
+    const jan = payload.insights.monthlySeries.find((m) => m.month === '2026-01');
+    assert.deepEqual(march, { month: '2026-03', commits: 1, topTech: 'Java' });
+    assert.deepEqual(dec, { month: '2026-12', commits: 2, topTech: 'TypeScript' });
+    assert.deepEqual(jan, { month: '2026-01', commits: 0, topTech: null });
+
+    const pulse = computeMonthlyPulse(payload.insights.monthlySeries, (name) => ({
+      id: name.toLowerCase(),
+      name,
+      level: 50,
+      color: '#3B82F6',
+      iconUrl: './icons/ts.svg',
+    }));
+    assert.equal(pulse.activeMonths, 2);
+    assert.equal(pulse.peakMonthLabel, 'Diciembre');
+    assert.equal(pulse.peakCommits, 2);
+    assert.equal(pulse.items[11].filledBricks, PULSE_BRICK_ROWS);
+    assert.equal(pulse.items[11].isPeak, true);
+    assert.equal(pulse.items[2].tech?.name, 'Java');
+
+    const schedule = computeScheduleSummary(payload.insights.hourlyCommits);
+    assert.equal(schedule.profileLabel, 'Ritmo nocturno');
+    assert.equal(schedule.peakHourLabel, '10:00 PM');
+    assert.equal(schedule.peakHourCommits, 2);
+    assert.equal(
+      schedule.slots.reduce((acc, s) => acc + s.pct, 0),
+      100
+    );
+    assert.equal(formatHour12(0), '12:00 AM');
+    assert.equal(formatHour12(12), '12:00 PM');
+    assert.equal(formatHour12(22), '10:00 PM');
+
+    const emptySchedule = computeScheduleSummary();
+    assert.equal(emptySchedule.hasScheduleData, false);
+    assert.equal(emptySchedule.peakHourLabel, null);
   });
 });

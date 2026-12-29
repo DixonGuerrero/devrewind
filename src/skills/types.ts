@@ -1,9 +1,25 @@
 export type SeniorityTier = 'Junior' | 'Mid' | 'Semi Senior' | 'Senior';
 
+export interface MonthlyTechPoint {
+  /** Mes en formato YYYY-MM */
+  month: string;
+  /** Commits únicos del autor en ese mes */
+  commits: number;
+  /** Tecnología dominante del mes (null si no hubo commits o tecnología detectada) */
+  topTech: string | null;
+}
+
+export interface RecapInsightsData {
+  /** Serie cronológica de 12 meses (Ene -> Dic o últimos 12m) */
+  monthlySeries: MonthlyTechPoint[];
+  /** Conteo de commits por hora local del autor (24 posiciones: 0..23) */
+  hourlyCommits: number[];
+}
+
 export interface SkillItem {
   id: string;
   name: string;
-  /** Porcentaje de dominio entre 0 y 100 */
+  /** Porcentaje de dominio / cuota entre 0 y 100 */
   level: number;
   /** Color vibrante oficial de la tecnología en Dark Mode (#RRGGBB) */
   color: string;
@@ -30,7 +46,9 @@ export interface SkillsConfig {
   sectionTitle?: string;
   /** Meta opcional a la derecha del título de la lista */
   sectionMeta?: string;
-  /** Opcional: fuerza el nivel general en lugar de calcular el promedio */
+  /** Datos de evolución mensual y horario de código extraídos de Git local */
+  insights?: RecapInsightsData;
+  /** Opcional: conservado por compatibilidad con payloads previos */
   manualOverall?: {
     tier?: SeniorityTier;
     level?: number;
