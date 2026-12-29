@@ -4,6 +4,7 @@ import { resolveProfileToSkillsConfig } from './profile/catalog';
 import type { UserProfileData } from './profile/types';
 import { createScrollReveal, type RevealController } from './shared/reveal';
 import { mountStackSection } from './skills/section';
+import type { RecapInsightsData } from './skills/types';
 
 interface InjectedLocalPayload {
   mode: 'local-cli';
@@ -13,6 +14,7 @@ interface InjectedLocalPayload {
   displayName: string;
   overallLevel?: number;
   yearFilter?: number;
+  insights?: RecapInsightsData;
   profile: UserProfileData;
   activityByYear: Record<string, ContributionsResponse>;
 }
@@ -50,6 +52,17 @@ function readInjectedLocalPayload(): InjectedLocalPayload | null {
         ...(typeof parsed.yearFilter === 'number'
           ? { yearFilter: parsed.yearFilter }
           : {}),
+        ...(parsed.insights &&
+        typeof parsed.insights === 'object' &&
+        Array.isArray(parsed.insights.monthlySeries) &&
+        Array.isArray(parsed.insights.hourlyCommits)
+          ? {
+              insights: {
+                monthlySeries: parsed.insights.monthlySeries,
+                hourlyCommits: parsed.insights.hourlyCommits,
+              },
+            }
+          : {}),
         profile: parsed.profile,
         activityByYear: parsed.activityByYear,
       };
@@ -83,10 +96,8 @@ function applyTheme(forceLight: boolean): void {
 }
 
 function applyLocalModeChrome(payload: InjectedLocalPayload): void {
-  const repoLabel =
-    payload.repoCount === 1 ? '1 repo' : `${payload.repoCount} repos`;
-  const badgeText = `local · ${repoLabel}`;
-  const scopeYear = String(payload.yearFilter ?? new Date().getFullYear());
+  const scopeYear =
+    payload.yearFilter !== undefined ? String(payload.yearFilter) : '24m';
 
   document.title = `DevRecap · ${payload.displayName} (${scopeYear})`;
 
@@ -98,25 +109,13 @@ function applyLocalModeChrome(payload: InjectedLocalPayload): void {
   if (footerYearEl) {
     footerYearEl.textContent = scopeYear;
   }
-
-  const localBadge = document.getElementById('localModeBadge');
-  if (localBadge) {
-    localBadge.textContent = badgeText;
-    localBadge.hidden = false;
-    localBadge.classList.remove('is-hidden');
-  }
-
-  const footerHandle = document.getElementById('footerHandle') as HTMLAnchorElement | null;
-  if (footerHandle) {
-    footerHandle.textContent = badgeText;
-  }
 }
 
 function renderEmptyCliNotice(container: HTMLElement): void {
   container.innerHTML = `
     <div class="hero is-revealed">
-      <h1>Dev <span class="hero-accent">Recap.</span></h1>
-      <p class="hero-sub">Ejecuta el CLI en tu terminal para generar tu recap anual 100% offline: <code>npx @dixonguerrero/devrecap</code></p>
+      <h1>DevRecap</h1>
+      <p class="hero-sub">Ejecuta <code>npx @dixonguerrero/devrecap</code> en tu terminal para analizar tus repositorios locales.</p>
     </div>
   `;
 }
@@ -158,26 +157,22 @@ function init(): void {
       iconBaseUrl: './icons',
     });
     const count = base.skills.length;
-    const scope = localPayload.yearFilter ?? 'últimos 24m';
+    const repoCount = localPayload.repoCount;
+    const repoLabel =
+      repoCount === 1 ? '1 repositorio analizado' : `${repoCount} repositorios analizados`;
+
     mountStackSection(stackSection, reveal, {
       ...base,
-      titlePrefix: 'Recap',
-      titleAccent: 'Stack.',
+      handle: localPayload.displayName,
+      titlePrefix: 'Stack',
+      titleAccent:
+        localPayload.yearFilter !== undefined
+          ? String(localPayload.yearFilter)
+          : '24m',
+      subtitle: repoLabel,
       sectionTitle: 'Uso por tecnología',
-      sectionMeta: `${count} ${count === 1 ? 'tecnología' : 'tecnologías'} · ${scope}`,
-      ...(typeof localPayload.overallLevel === 'number' ||
-      localPayload.profile.overallTier
-        ? {
-            manualOverall: {
-              ...(localPayload.profile.overallTier
-                ? { tier: localPayload.profile.overallTier }
-                : {}),
-              ...(typeof localPayload.overallLevel === 'number'
-                ? { level: localPayload.overallLevel }
-                : {}),
-            },
-          }
-        : {}),
+      sectionMeta: `${count} ${count === 1 ? 'tecnología' : 'tecnologías'}`,
+      ...(localPayload.insights ? { insights: localPayload.insights } : {}),
     });
   }
 
