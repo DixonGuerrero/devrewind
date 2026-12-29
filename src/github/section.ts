@@ -29,35 +29,7 @@ export interface GitHubSectionOptions {
   reveal: RevealController;
 }
 
-function getInitials(name: string): string {
-  const clean = String(name || '').trim();
-  if (!clean) return 'DR';
-
-  const parts = clean
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .split(/[\s_-]+/)
-    .filter(Boolean);
-
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-  return clean.slice(0, 2).toUpperCase();
-}
-
-function buildInitialsAvatarDataUri(name: string): string {
-  const initials = getInitials(name).replace(/[^A-Z0-9]/g, '') || 'DR';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#141414"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" fill="#39d353" font-family="ui-monospace, monospace" font-size="30" font-weight="600">${initials}</text></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
 function buildSectionMarkup(localActivity: LocalActivityData): string {
-  const safeName = escapeHtml(localActivity.displayName);
-  const avatarSrc = buildInitialsAvatarDataUri(localActivity.displayName);
-  const repoLabel =
-    localActivity.repoCount === 1 ? '1 repo' : `${localActivity.repoCount} repos`;
-  const yearSuffix =
-    localActivity.yearFilter !== undefined ? ` · ${localActivity.yearFilter}` : '';
-  const sourceBadgeText = `Git local · ${repoLabel}${yearSuffix}`;
   const hideYearSelect = localActivity.yearFilter !== undefined;
   const hiddenYearAttrs = hideYearSelect ? ' hidden' : '';
   const hiddenYearClass = hideYearSelect ? ' is-hidden' : '';
@@ -70,18 +42,8 @@ function buildSectionMarkup(localActivity: LocalActivityData): string {
   return `
     <header class="gh-head" data-reveal>
       <div class="gh-hero">
-        <h2>Actividad <span class="gh-accent">Git local.</span></h2>
-        <div class="gh-toolbar">
-          <div class="gh-profile-inline">
-            <a href="#githubSection" class="gh-avatar-link">
-              <img src="${avatarSrc}" alt="Avatar local" class="gh-avatar" width="26" height="26" />
-            </a>
-            <a href="#githubSection" class="gh-profile-name">
-              <span id="displayName">${safeName}</span>
-            </a>
-            <span id="dataSourceBadge" class="gh-source-badge px">${escapeHtml(sourceBadgeText)}</span>
-          </div>
-
+        <div class="gh-title-row">
+          <h2>Actividad <span class="gh-accent">Git</span></h2>
           <div class="gh-controls${hiddenYearClass}"${hiddenYearAttrs}>
             <div class="gh-select-wrapper${hiddenYearClass}"${hiddenYearAttrs}>
               <select id="yearSelect" aria-label="Seleccionar período" class="gh-year-select">
@@ -94,14 +56,11 @@ function buildSectionMarkup(localActivity: LocalActivityData): string {
       </div>
     </header>
 
-    <div id="ghRegularityBlock" class="overall gh-regularity" data-reveal aria-label="Calificación por regularidad de contribuciones">
+    <div id="ghRegularityBlock" class="overall gh-regularity" data-reveal aria-label="Regularidad de contribuciones">
       <div class="overall-head">
-        <div>
-          <span class="overall-eyebrow">Regularidad de contribuciones</span>
-          <div class="gh-reg-title-row">
-            <span id="ghRegularityIcon" class="gh-tier-badge" aria-hidden="true">${renderRegularityTierIcon('D', 28)}</span>
-            <strong id="ghRegularityLabel" class="overall-tier">Calculando…</strong>
-          </div>
+        <div class="gh-reg-title-row">
+          <span id="ghRegularityIcon" class="gh-tier-icon" aria-hidden="true">${renderRegularityTierIcon('D', 24)}</span>
+          <strong id="ghRegularityLabel" class="overall-tier">Calculando…</strong>
         </div>
         <span id="ghRegularityScore" class="overall-score gh-score">--%</span>
       </div>
@@ -163,7 +122,6 @@ function buildSectionMarkup(localActivity: LocalActivityData): string {
       </div>
 
       <div class="gh-legend-row">
-        <span id="ghCalendarHint" class="gh-legend-hint">Usa las flechas del teclado o pasa el cursor sobre cada día</span>
         <div class="dg-legend">
           <span class="dg-legend-label">Menos</span>
           <span class="dg-legend-swatch level-0" title="0 contribuciones"></span>
@@ -260,7 +218,7 @@ export function initGitHubSection(
   function renderStats(stats: GitHubStats): void {
     const { regularity, streaks, busiestDay, weekdays, weekendSharePct } = stats;
 
-    regularityIcon.innerHTML = renderRegularityTierIcon(regularity.grade, 28);
+    regularityIcon.innerHTML = renderRegularityTierIcon(regularity.grade, 24);
     regularityIcon.dataset.grade = regularity.grade;
     regularityLabel.textContent = regularity.label;
     regularityProgress.setAttribute(

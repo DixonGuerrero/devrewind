@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" href="data:," />
-    <title>DevRecap · Recap anual de tu Git local</title>
+    <title>DevRecap</title>
     <link rel="stylesheet" href="/src/styles/fonts.css" />
     <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
@@ -13,25 +13,22 @@
     <header class="top">
       <a class="brand px" href="#stackSection">devrecap</a>
       <span class="year px" id="currentYear">2026</span>
-      <span class="gh-source-badge px is-hidden" id="localModeBadge" hidden></span>
 
       <nav class="top-nav" aria-label="Secciones">
         <a class="nav-link" href="#stackSection">Stack</a>
-        <a class="nav-link" href="#githubSection">Git local</a>
+        <a class="nav-link" href="#githubSection">Actividad</a>
 
         <button
           id="themeToggleBtn"
           type="button"
-          title="Cambiar tema oscuro/claro"
-          aria-label="Cambiar tema oscuro/claro"
+          title="Cambiar tema"
+          aria-label="Cambiar tema"
           aria-pressed="false"
           class="ui-btn ui-icon-btn"
         >
-          <!-- Icono Sol pixel-art 24x24 (visible en dark mode) -->
           <svg id="sunIcon" class="px-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
             <path d="M11 2h2v3h-2zM11 19h2v3h-2zM2 11h3v2H2zM19 11h3v2h-3zM4 4h2v2H4zM6 6h2v2H6zM18 4h2v2h-2zM16 6h2v2h-2zM4 18h2v2H4zM6 16h2v2H6zM18 18h2v2h-2zM16 16h2v2h-2zM9 7h6v2H9zM7 9h10v6H7zM9 15h6v2H9z"/>
           </svg>
-          <!-- Icono Luna pixel-art 24x24 (visible en light mode) -->
           <svg id="moonIcon" class="px-icon is-hidden" width="16" height="16" hidden viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
             <path d="M10 3h5v2h-5zM7 5h4v2H7zM5 7h4v3H5zM4 10h4v5H4zM5 15h4v2H5zM7 17h5v2H7zM9 19h8v2H9zM16 17h4v2h-4zM18 14h2v3h-2zM12 17h4v2h-4z"/>
           </svg>
@@ -40,31 +37,20 @@
     </header>
 
     <main class="container">
-      <section id="stackSection" class="page-section" aria-label="Recap de tecnologías y uso local"></section>
-      <section id="githubSection" class="page-section" aria-label="Actividad y regularidad Git local"></section>
+      <section id="stackSection" class="page-section" aria-label="Resumen de tecnologías y hábitos"></section>
+      <section id="githubSection" class="page-section" aria-label="Actividad Git"></section>
     </main>
 
     <footer class="foot">
-      <div class="foot-accent" aria-hidden="true"></div>
-
-      <div class="foot-main">
-        <div class="foot-brand-col">
-          <div class="foot-brand-row">
-            <a class="foot-brand px" href="#stackSection">devrecap</a>
-            <span class="foot-year px" id="footerYear">2026</span>
-            <a id="footerHandle" class="foot-handle px" href="#stackSection">local</a>
-          </div>
-          <p class="foot-tagline">100% local &middot; servido en localhost &middot; tus datos nunca salieron de tu computador.</p>
-        </div>
+      <div class="foot-bottom">
+        <span class="foot-credits">
+          <strong class="foot-brand-inline px">devrecap</strong>
+          <span id="footerYear" class="px">2026</span>
+          &middot; Generado en local por <a href="https://dixonguerrero.dev" target="_blank" rel="noopener noreferrer">Dixon Guerrero</a>
+        </span>
 
         <div class="foot-actions">
-          <a class="ui-btn ui-pill-btn foot-action-btn" href="https://github.com/DixonGuerrero/DevRecap" target="_blank" rel="noopener noreferrer">
-            <svg class="px-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
-              <path d="M6 7h2v2H6zM4 9h2v2H4zM2 11h2v2H2zM4 13h2v2H4zM6 15h2v2H6zM16 7h2v2h-2zM18 9h2v2h-2zM20 11h2v2h-2zM18 13h2v2h-2zM16 15h2v2h-2zM13 5h2v3h-2zM12 8h2v3h-2zM11 11h2v3h-2zM10 14h2v3h-2zM9 17h2v2H9z"/>
-            </svg>
-            <span>Repo</span>
-          </a>
-
+          <a class="nav-link" href="https://github.com/DixonGuerrero/DevRecap" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a class="ui-btn ui-icon-btn foot-top-btn" href="#stackSection" title="Volver arriba" aria-label="Volver arriba">
             <svg class="px-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
               <path d="M11 4h2v2h-2zM9 6h6v2H9zM7 8h10v2H7zM5 10h4v2H5zM15 10h4v2h-4zM11 10h2v10h-2z"/>
@@ -72,17 +58,8 @@
           </a>
         </div>
       </div>
-
-      <div class="foot-bottom">
-        <span class="foot-credits">
-          Hecho por <a href="https://dixonguerrero.dev" target="_blank" rel="noopener noreferrer">Dixon Guerrero</a>
-          &middot; Inspirado en <a href="https://yearin.ai" target="_blank" rel="noopener noreferrer">yearin.ai</a>
-        </span>
-        <span class="foot-stack px">Geist Pixel &middot; Devicon &middot; Git local</span>
-      </div>
     </footer>
 
-    <!-- Tooltip Flotante Interactivo -->
     <div id="floatingTooltip" role="tooltip" class="dg-tooltip is-hidden" hidden>
       <span id="tooltipText"></span>
       <div id="tooltipArrow" class="dg-tooltip-arrow"></div>
