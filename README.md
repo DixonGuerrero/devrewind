@@ -31,10 +31,14 @@ node dist/cli.js --dir ~/Dev/Proyectos --author personal@mail.com --author traba
 node dist/cli.js --dir ~/Dev/Proyectos --json
 ```
 
-> Una vez publicado `devrewind` en npm, podrá ejecutarse directamente con:
-> ```bash
-> npx devrewind --dir ~/Dev/Proyectos
-> ```
+```bash
+# Ejecutar directamente sin instalar (recomendado)
+npx devrewind --dir ~/Dev/Proyectos
+
+# O instalar globalmente
+npm install -g devrewind
+devrewind --dir ~/Dev/Proyectos
+```
 
 ### Flags del CLI
 
