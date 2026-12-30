@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -10,6 +10,7 @@ import {
   aggregateRepoLogs,
   assignQuartileLevels,
   buildActivityByYear,
+  describeGitFailure,
   detectEvidencedTechs,
   detectLanguageFromPath,
   escapeGitAuthorRegex,
@@ -806,5 +807,99 @@ describe('Fase 2: score.ts (calibración por experiencia y escala logarítmica)'
     const emptySchedule = computeScheduleSummary();
     assert.equal(emptySchedule.hasScheduleData, false);
     assert.equal(emptySchedule.peakHourLabel, null);
+  });
+});
+
+describe('Endurecimiento: repos no confiables e integridad del escaneo', () => {
+  function git(cwd: string, args: string[]): void {
+    execFileSync('git', args, { cwd, stdio: 'pipe' });
+  }
+
+  it('describeGitFailure ignora repos vacíos y explica el resto de fallos', () => {
+    assert.equal(
+      describeGitFailure({ stderr: "fatal: your current branch 'main' does not have any commits yet" }),
+      null
+    );
+    assert.match(describeGitFailure({ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }) ?? '', /64 MB/);
+    assert.match(describeGitFailure({ killed: true, signal: 'SIGTERM' }) ?? '', /timeout/);
+    assert.match(describeGitFailure({ stderr: 'fatal: detected dubious ownership in repository' }) ?? '', /safe\.directory/);
+    assert.match(describeGitFailure({ stderr: 'fatal: algo raro\nmás' }) ?? '', /algo raro/);
+  });
+
+  it('readManifestSnapshot no sigue symlinks ni lee manifiestos gigantes', () => {
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-manifest-'));
+    try {
+      const outside = join(root, 'outside.txt');
+      writeFileSync(outside, 'django\nflask\n');
+      const repo = join(root, 'repo');
+      mkdirSync(repo);
+      symlinkSync(outside, join(repo, 'requirements.txt'));
+      writeFileSync(join(repo, 'pyproject.toml'), `fastapi\n${'x'.repeat(3 * 1024 * 1024)}`);
+
+      const snap = readManifestSnapshot(repo);
+      assert.equal(snap.pythonDeps.trim(), '');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('git log no ejecuta textconv/diff externo/fsmonitor definidos en el repo y no avisa por repos vacíos', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-evil-'));
+    const marker = join(root, 'pwned');
+    try {
+      const evil = join(root, 'evil');
+      mkdirSync(evil);
+      git(evil, ['init', '-q']);
+      git(evil, ['config', 'user.email', 'tester@devrecap.local']);
+      git(evil, ['config', 'user.name', 'Tester']);
+      writeFileSync(join(evil, '.gitattributes'), '*.txt diff=evil\n');
+      writeFileSync(join(evil, 'a.txt'), 'hola\n');
+      git(evil, ['add', '.']);
+      git(evil, ['commit', '-qm', 'uno']);
+      writeFileSync(join(evil, 'a.txt'), 'hola\nadios\n');
+      git(evil, ['commit', '-qam', 'dos']);
+      const cmd = `touch '${marker}'; cat`;
+      git(evil, ['config', 'diff.evil.textconv', cmd]);
+      git(evil, ['config', 'diff.external', cmd]);
+      git(evil, ['config', 'core.fsmonitor', cmd]);
+
+      const empty = join(root, 'empty');
+      mkdirSync(empty);
+      git(empty, ['init', '-q']);
+
+      const warnings: string[] = [];
+      const result = await scanRepositories(
+        [
+          { name: 'evil', path: evil, relativePath: 'evil' },
+          { name: 'empty', path: empty, relativePath: 'empty' },
+        ],
+        { authors: ['tester@devrecap.local'], onWarning: (repo, reason) => warnings.push(`${repo}: ${reason}`) }
+      );
+
+      assert.equal(result.totalCommits, 2);
+      assert.deepEqual(warnings, []);
+      assert.equal(existsSync(marker), false, 'no debe ejecutarse ningún helper definido por el repo');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('scanRepositories reporta repos ilegibles en vez de omitirlos en silencio', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'devrecap-broken-'));
+    try {
+      const broken = join(root, 'broken');
+      mkdirSync(join(broken, '.git'), { recursive: true });
+      writeFileSync(join(broken, '.git', 'HEAD'), 'basura\n');
+
+      const warnings: string[] = [];
+      await scanRepositories([{ name: 'broken', path: broken, relativePath: 'broken' }], {
+        authors: [],
+        onWarning: (repo, reason) => warnings.push(`${repo}: ${reason}`),
+      });
+      assert.equal(warnings.length, 1);
+      assert.match(warnings[0], /^broken: /);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

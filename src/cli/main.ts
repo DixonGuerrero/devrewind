@@ -38,6 +38,14 @@ function parsePort(raw: string | undefined): number {
   return parsed;
 }
 
+function parseDepth(raw: string | undefined): number {
+  if (raw === undefined) return 3;
+  if (!/^\d{1,2}$/.test(raw.trim())) {
+    throw new Error(`Profundidad inválida: "${raw}". Debe ser un entero entre 0 y 99.`);
+  }
+  return Number.parseInt(raw, 10);
+}
+
 function parseYear(raw: string | undefined, defaultYear: number): number | undefined {
   if (raw === undefined) return defaultYear;
   const normalized = raw.trim().toLowerCase();
@@ -52,23 +60,33 @@ function parseYear(raw: string | undefined, defaultYear: number): number | undef
   return year;
 }
 
+function parseCliArgs() {
+  try {
+    return parseArgs({
+      args: process.argv.slice(2),
+      options: {
+        dir: { type: 'string' },
+        depth: { type: 'string' },
+        author: { type: 'string', multiple: true },
+        year: { type: 'string' },
+        port: { type: 'string' },
+        'no-open': { type: 'boolean', default: false },
+        yes: { type: 'boolean', short: 'y', default: false },
+        json: { type: 'boolean', default: false },
+        version: { type: 'boolean', short: 'v', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+      strict: true,
+      allowPositionals: false,
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`Argumentos inválidos: ${detail}\nUsa "devrecap --help" para ver las opciones.`);
+  }
+}
+
 async function run(): Promise<void> {
-  const { values } = parseArgs({
-    args: process.argv.slice(2),
-    options: {
-      dir: { type: 'string' },
-      depth: { type: 'string' },
-      author: { type: 'string', multiple: true },
-      year: { type: 'string' },
-      port: { type: 'string' },
-      'no-open': { type: 'boolean', default: false },
-      yes: { type: 'boolean', short: 'y', default: false },
-      json: { type: 'boolean', default: false },
-      version: { type: 'boolean', short: 'v', default: false },
-      help: { type: 'boolean', short: 'h', default: false },
-    },
-    strict: false,
-  });
+  const { values } = parseCliArgs();
 
   if (values.version) {
     console.log(`devrecap v${version}`);
@@ -83,25 +101,30 @@ async function run(): Promise<void> {
   }
 
   const targetDir = resolve(typeof values.dir === 'string' ? values.dir : process.cwd());
-  const parsedDepth =
-    typeof values.depth === 'string' ? Number.parseInt(values.depth, 10) : 3;
-  const maxDepth = Number.isNaN(parsedDepth) ? 3 : Math.max(0, parsedDepth);
-  const extraAuthors = Array.isArray(values.author)
-    ? values.author.filter((a): a is string => typeof a === 'string')
-    : [];
+  const maxDepth = parseDepth(values.depth);
+  const extraAuthors = values.author ?? [];
 
   // Validar --port y --year antes de escanear para fallar rápido ante argumentos inválidos
-  const port = values.json
-    ? DEFAULT_PORT
-    : parsePort(typeof values.port === 'string' ? values.port : undefined);
-  const year = parseYear(typeof values.year === 'string' ? values.year : undefined, defaultYear);
+  const port = values.json ? DEFAULT_PORT : parsePort(values.port);
+  const year = parseYear(values.year, defaultYear);
+  const warnings: string[] = [];
+  const onWarning = (repoName: string, reason: string) => {
+    warnings.push(`  - ${repoName}: ${reason}`);
+  };
+  const printWarnings = () => {
+    if (warnings.length === 0) return;
+    console.error(
+      `Aviso: ${warnings.length} repositorio(s) no se pudieron analizar y no cuentan en el recap:\n${warnings.join('\n')}`
+    );
+  };
 
   const identity = await readGitIdentity(targetDir, extraAuthors);
   const discoveredRepos = discoverRepos(targetDir, maxDepth);
 
   if (values.json) {
-    const scan = await scanRepositories(discoveredRepos, { authors: identity.emails, year });
+    const scan = await scanRepositories(discoveredRepos, { authors: identity.emails, year, onWarning });
     const payload = buildLocalPayload(scan, identity.name);
+    printWarnings();
     console.log(JSON.stringify(payload, null, 2));
     return;
   }
@@ -151,6 +174,7 @@ async function run(): Promise<void> {
     scan = await scanRepositories(selectedRepos, {
       authors: identity.emails,
       year,
+      onWarning,
       onProgress: (current, total) => {
         spinner.update(`Analizando historial local (repo ${current}/${total})...`);
       },
@@ -164,6 +188,7 @@ async function run(): Promise<void> {
   const repoLabel =
     payload.repoCount === 1 ? '1 repo analizado' : `${payload.repoCount} repos analizados`;
   spinner.succeed(`Análisis local listo (${repoLabel}, ${scan.totalCommits} commits).`);
+  printWarnings();
 
   const handle = await startLocalServer({
     payload,

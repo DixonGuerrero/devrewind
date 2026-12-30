@@ -89,6 +89,8 @@ function applySecurityHeaders(res: ServerResponse, isPrivateHtml = false): void 
   res.setHeader('Content-Security-Policy', OFFLINE_CSP);
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   if (isPrivateHtml) {
     res.setHeader('Cache-Control', 'no-store');
   }

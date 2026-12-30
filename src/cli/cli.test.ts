@@ -171,6 +171,14 @@ describe('Fase 1: infraestructura y build del CLI', () => {
           stdio: 'pipe',
         });
       });
+
+      for (const badArgs of [['--yera', '2025'], ['--depth', 'abc'], ['--depth', '-1'], ['posicional']]) {
+        assert.throws(
+          () => execFileSync(cliPath, ['--dir', workspace, ...badArgs, '--json'], { env: gitEnv, stdio: 'pipe' }),
+          /Command failed/,
+          `debe rechazar argumentos inválidos: ${badArgs.join(' ')}`
+        );
+      }
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }

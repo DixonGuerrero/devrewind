@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ContributionDay, ContributionsResponse } from '../github/types';
@@ -11,6 +11,29 @@ const execFileAsync = promisify(execFile);
 export const MAX_LINES_PER_COMMIT = 5_000;
 const COMMIT_MARKER = '__C__';
 const GIT_LOG_MAX_BUFFER = 64 * 1024 * 1024;
+const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Defensa en profundidad ante repos no confiables: nunca ejecutar helpers definidos en
+ * .git/config o .gitattributes (fsmonitor, gpg, textconv, diff externo).
+ */
+const GIT_SAFE_PREFIX = ['-c', 'core.fsmonitor=false', '-c', 'log.showSignature=false'] as const;
+const GIT_SAFE_LOG_FLAGS = ['--no-textconv', '--no-ext-diff'] as const;
+
+const EMPTY_REPO_RE = /does not have any commits yet|bad default revision/i;
+
+/** Devuelve un motivo legible si el error de git NO corresponde a un repo vacío; si no, null. */
+export function describeGitFailure(err: unknown): string | null {
+  const e = err as { code?: unknown; killed?: boolean; signal?: unknown; stderr?: unknown; message?: unknown };
+  const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
+  if (EMPTY_REPO_RE.test(stderr)) return null;
+  if (e?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return 'historial demasiado grande (límite 64 MB)';
+  if (e?.killed || e?.signal === 'SIGTERM') return 'git tardó demasiado (timeout)';
+  if (/dubious ownership/i.test(stderr)) return 'git lo rechaza por propietario distinto (safe.directory)';
+  if (e?.code === 'ENOENT') return 'no se encontró el ejecutable git';
+  const firstLine = stderr.trim().split('\n')[0] || (typeof e?.message === 'string' ? e.message : '');
+  return firstLine ? `error de git: ${firstLine.slice(0, 160)}` : 'error desconocido de git';
+}
 
 const LOCKFILES = new Set([
   'package-lock.json',
@@ -143,6 +166,8 @@ export interface ScanOptions {
   now?: Date;
   year?: number;
   onProgress?: (index: number, total: number, repoName: string) => void;
+  /** Se invoca cuando un repo no pudo analizarse (para no omitirlo en silencio). */
+  onWarning?: (repoName: string, reason: string) => void;
 }
 
 const TOOLING_MANIFEST_TECHS = new Set([
@@ -277,8 +302,11 @@ export function parseGitLogOutput(raw: string): ParsedCommit[] {
   return commits;
 }
 
+/** Lee solo archivos regulares (sin seguir symlinks) y con tope de tamaño. */
 function readTextSafe(filePath: string): string {
   try {
+    const st = lstatSync(filePath);
+    if (!st.isFile() || st.size > MAX_MANIFEST_BYTES) return '';
     return readFileSync(filePath, 'utf8');
   } catch {
     return '';
@@ -292,7 +320,7 @@ export function readManifestSnapshot(repoPath: string): ManifestSnapshot {
 
   if (hasPackageJson) {
     try {
-      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      const pkg = JSON.parse(readTextSafe(pkgPath)) as {
         dependencies?: Record<string, string>;
         devDependencies?: Record<string, string>;
         peerDependencies?: Record<string, string>;
@@ -655,11 +683,16 @@ function ensureSignal(map: Map<string, TechSignal>, name: string): TechSignal {
   return entry;
 }
 
-async function runGitLog(repoPath: string, authors: readonly string[]): Promise<string> {
+interface GitLogResult {
+  stdout: string;
+  failure: string | null;
+}
+
+async function runGitLog(repoPath: string, authors: readonly string[]): Promise<GitLogResult> {
   const args = [
-    '-c',
-    'log.showSignature=false',
+    ...GIT_SAFE_PREFIX,
     'log',
+    ...GIT_SAFE_LOG_FLAGS,
     '--extended-regexp',
     '--use-mailmap',
     '--no-merges',
@@ -682,10 +715,10 @@ async function runGitLog(repoPath: string, authors: readonly string[]): Promise<
       maxBuffer: GIT_LOG_MAX_BUFFER,
       timeout: 30_000,
     });
-    return stdout;
-  } catch {
-    // Repo vacío (sin commits todavía) o error de git puntual: se omite sin abortar
-    return '';
+    return { stdout, failure: null };
+  } catch (err) {
+    // Repo vacío: se omite sin ruido. Cualquier otro fallo se reporta al llamador.
+    return { stdout: '', failure: describeGitFailure(err) };
   }
 }
 
@@ -990,9 +1023,9 @@ async function repoHasCommitsInYear(
   year: number
 ): Promise<boolean> {
   const args = [
-    '-c',
-    'log.showSignature=false',
+    ...GIT_SAFE_PREFIX,
     'log',
+    ...GIT_SAFE_LOG_FLAGS,
     '--extended-regexp',
     '--use-mailmap',
     '--no-merges',
@@ -1025,8 +1058,10 @@ async function repoHasCommitsInYear(
         const d = line.trim();
         return d.length === 10 && d >= start && d <= end;
       });
-  } catch {
-    return false;
+  } catch (err) {
+    // Repo vacío → sin commits. Ante otro fallo se conserva el repo para que el escaneo
+    // completo lo reporte como advertencia en vez de descartarlo en silencio.
+    return describeGitFailure(err) !== null;
   }
 }
 
@@ -1051,14 +1086,18 @@ export async function scanRepositories(
     const repo = repos[i];
     options.onProgress?.(i + 1, repos.length, repo.name);
 
-    const [rawLog, manifest] = await Promise.all([
+    const [log, manifest] = await Promise.all([
       runGitLog(repo.path, options.authors),
       Promise.resolve(readManifestSnapshot(repo.path)),
     ]);
 
+    if (log.failure) {
+      options.onWarning?.(repo.relativePath, log.failure);
+    }
+
     inputs.push({
       repoId: `repo-${i}`,
-      commits: parseGitLogOutput(rawLog),
+      commits: parseGitLogOutput(log.stdout),
       manifest,
     });
   }
