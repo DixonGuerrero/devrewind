@@ -4,14 +4,24 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>DevRecap</title>
     <link rel="stylesheet" href="/src/styles/fonts.css" />
     <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
     <header class="top">
-      <a class="brand px" href="#stackSection">devrecap</a>
+      <a class="brand px" href="#stackSection">
+        <svg class="brand-mark" width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+          <g transform="translate(16 16) skewX(-14) translate(-16 -16)">
+            <rect x="4.5" y="10" width="4" height="12" rx="1" />
+            <rect x="10.8" y="6.5" width="4" height="19" rx="1" />
+            <rect x="17.1" y="4.5" width="4" height="23" rx="1" />
+            <rect x="23.4" y="8.5" width="4" height="15" rx="1" />
+          </g>
+        </svg>
+        <span>devrecap</span>
+      </a>
       <span class="year px" id="currentYear">2026</span>
 
       <nav class="top-nav" aria-label="Secciones">
@@ -45,7 +55,17 @@
       <div class="foot-main">
         <div class="foot-brand-col">
           <div class="foot-brand-row">
-            <a class="foot-brand px" href="#stackSection">devrecap</a>
+            <a class="foot-brand px" href="#stackSection">
+              <svg class="brand-mark" width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
+                <g transform="translate(16 16) skewX(-14) translate(-16 -16)">
+                  <rect x="4.5" y="10" width="4" height="12" rx="1" />
+                  <rect x="10.8" y="6.5" width="4" height="19" rx="1" />
+                  <rect x="17.1" y="4.5" width="4" height="23" rx="1" />
+                  <rect x="23.4" y="8.5" width="4" height="15" rx="1" />
+                </g>
+              </svg>
+              <span>devrecap</span>
+            </a>
             <span id="footerYear" class="foot-year px">2026</span>
           </div>
           <p class="foot-tagline">100% local en 127.0.0.1 &mdash; ningún dato sale de tu equipo.</p>

@@ -1,4 +1,4 @@
-# DevRecap
+# <img src="public/favicon.svg" width="28" height="28" alt="DevRecap" align="absmiddle" /> DevRecap
 
 CLI local (**0 dependencias en runtime**, Node `>=20` y `git` en `PATH`) que genera un **recap anual interactivo** de tu actividad Git, tecnologías y hábitos de código analizando tus repositorios locales, con una UI estática en **Vanilla TypeScript + Vite** (tipografía **Geist Pixel Square** + **Geist Variable**, tema **Dark / Light** e iconos oficiales **Devicon** servidos 100% en local).
 
