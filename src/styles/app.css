@@ -230,9 +230,54 @@ select {
   width: 100%;
   max-width: 840px;
   margin: 64px auto 0;
-  padding: 0 24px 32px;
+  padding: 0 24px 36px;
   color: var(--mute);
   font-size: 13px;
+}
+
+.foot-main {
+  padding: 24px 0 20px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.foot-brand-col {
+  display: grid;
+  gap: 6px;
+}
+
+.foot-brand-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.foot-brand {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--fg);
+}
+
+.foot-year {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--mute);
+}
+
+.foot-tagline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .foot-bottom {
@@ -246,25 +291,44 @@ select {
   font-size: 12px;
 }
 
-.foot-brand-inline {
-  font-weight: 400;
-  color: var(--fg);
-}
-
 .foot-credits a {
-  color: var(--dim);
-  transition: color 0.15s ease;
+  color: var(--fg);
+  font-weight: 500;
+  transition: opacity 0.15s ease;
 }
 
 .foot-credits a:hover {
-  color: var(--fg);
   text-decoration: underline;
 }
 
-.foot-actions {
-  display: flex;
+.foot-dot {
+  margin: 0 4px;
+}
+
+.foot-cmd {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.foot-cmd:hover,
+.foot-cmd:focus-visible {
+  color: var(--fg);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.foot-cmd.is-copied {
+  color: var(--gh-accent);
+  border-color: color-mix(in srgb, var(--gh-accent) 45%, var(--border-strong));
 }
 
 .ui-btn {
@@ -277,6 +341,13 @@ select {
   color: var(--dim);
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ui-pill-btn {
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .ui-btn:hover {

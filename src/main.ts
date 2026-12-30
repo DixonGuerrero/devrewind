@@ -135,6 +135,23 @@ function init(): void {
     applyTheme(!isLightMode);
   });
 
+  const copyCmdBtn = document.getElementById('copyCliCmdBtn');
+  if (copyCmdBtn) {
+    const defaultLabel = copyCmdBtn.textContent ?? '$ npx @dixonguerrero/devrecap';
+    let copyResetTimer: number | null = null;
+    copyCmdBtn.addEventListener('click', () => {
+      void navigator.clipboard?.writeText('npx @dixonguerrero/devrecap').then(() => {
+        copyCmdBtn.textContent = '✓ comando copiado';
+        copyCmdBtn.classList.add('is-copied');
+        if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
+        copyResetTimer = window.setTimeout(() => {
+          copyCmdBtn.textContent = defaultLabel;
+          copyCmdBtn.classList.remove('is-copied');
+        }, 1600);
+      });
+    });
+  }
+
   const stackSection = document.getElementById('stackSection');
   const githubSection = document.getElementById('githubSection');
 
