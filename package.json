@@ -1,11 +1,11 @@
 {
-  "name": "@dixonguerrero/devrecap",
+  "name": "devrewind",
   "version": "1.0.0",
   "description": "Recap anual de tu actividad Git y stack técnico en local (100% offline, sin dependencias en runtime).",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "devrecap": "dist/cli.js"
+    "devrewind": "dist/cli.js"
   },
   "files": [
     "dist"
@@ -15,7 +15,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/DixonGuerrero/DevRecap.git"
+    "url": "https://github.com/DixonGuerrero/devrewind.git"
   },
   "engines": {
     "node": ">=20"

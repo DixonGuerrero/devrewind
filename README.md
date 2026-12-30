@@ -1,4 +1,4 @@
-# <img src="public/favicon.svg" width="28" height="28" alt="DevRecap" align="absmiddle" /> DevRecap
+# <img src="public/favicon.svg" width="28" height="28" alt="DevRewind" align="absmiddle" /> DevRewind
 
 CLI local (**0 dependencias en runtime**, Node `>=20` y `git` en `PATH`) que genera un **recap anual interactivo** de tu actividad Git, tecnologías y hábitos de código analizando tus repositorios locales, con una UI estática en **Vanilla TypeScript + Vite** (tipografía **Geist Pixel Square** + **Geist Variable**, tema **Dark / Light** e iconos oficiales **Devicon** servidos 100% en local).
 
@@ -31,9 +31,9 @@ node dist/cli.js --dir ~/Dev/Proyectos --author personal@mail.com --author traba
 node dist/cli.js --dir ~/Dev/Proyectos --json
 ```
 
-> Una vez publicado `@dixonguerrero/devrecap` en npm, podrá ejecutarse directamente con:
+> Una vez publicado `devrewind` en npm, podrá ejecutarse directamente con:
 > ```bash
-> npx @dixonguerrero/devrecap --dir ~/Dev/Proyectos
+> npx devrewind --dir ~/Dev/Proyectos
 > ```
 
 ### Flags del CLI

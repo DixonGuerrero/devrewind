@@ -99,7 +99,7 @@ function applyLocalModeChrome(payload: InjectedLocalPayload): void {
   const scopeYear =
     payload.yearFilter !== undefined ? String(payload.yearFilter) : '24m';
 
-  document.title = `DevRecap · ${payload.displayName} (${scopeYear})`;
+  document.title = `DevRewind · ${payload.displayName} (${scopeYear})`;
 
   const yearEl = document.getElementById('currentYear');
   if (yearEl) {
@@ -114,8 +114,8 @@ function applyLocalModeChrome(payload: InjectedLocalPayload): void {
 function renderEmptyCliNotice(container: HTMLElement): void {
   container.innerHTML = `
     <div class="hero is-revealed">
-      <h1>DevRecap</h1>
-      <p class="hero-sub">Ejecuta <code>npx @dixonguerrero/devrecap</code> en tu terminal para analizar tus repositorios locales.</p>
+      <h1>DevRewind</h1>
+      <p class="hero-sub">Ejecuta <code>npx devrewind</code> en tu terminal para analizar tus repositorios locales.</p>
     </div>
   `;
 }
@@ -137,10 +137,10 @@ function init(): void {
 
   const copyCmdBtn = document.getElementById('copyCliCmdBtn');
   if (copyCmdBtn) {
-    const defaultLabel = copyCmdBtn.textContent ?? '$ npx @dixonguerrero/devrecap';
+    const defaultLabel = copyCmdBtn.textContent ?? '$ npx devrewind';
     let copyResetTimer: number | null = null;
     copyCmdBtn.addEventListener('click', () => {
-      void navigator.clipboard?.writeText('npx @dixonguerrero/devrecap').then(() => {
+      void navigator.clipboard?.writeText('npx devrewind').then(() => {
         copyCmdBtn.textContent = '✓ comando copiado';
         copyCmdBtn.classList.add('is-copied');
         if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);

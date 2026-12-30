@@ -32,7 +32,7 @@ describe('Fase 1: infraestructura y build del CLI', () => {
 
   it('expone la configuración de paquete CLI en package.json', () => {
     assert.equal(pkg.type, 'module');
-    assert.equal(pkg.bin?.devrecap, 'dist/cli.js');
+    assert.equal(pkg.bin?.devrewind, 'dist/cli.js');
     assert.ok(pkg.files?.includes('dist'));
     assert.equal(pkg.engines?.node, '>=20');
   });
@@ -63,7 +63,7 @@ describe('Fase 1: infraestructura y build del CLI', () => {
   });
 
   it('ejecuta el binario directamente y responde a --version, -v, --help y -h', () => {
-    const expectedVersion = `devrecap v${pkg.version}`;
+    const expectedVersion = `devrewind v${pkg.version}`;
 
     const outLong = execFileSync(cliPath, ['--version'], { encoding: 'utf8' }).trim();
     assert.equal(outLong, expectedVersion);

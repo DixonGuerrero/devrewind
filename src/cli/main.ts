@@ -11,10 +11,10 @@ declare const DEVRECAP_VERSION: string;
 const version = typeof DEVRECAP_VERSION !== 'undefined' ? DEVRECAP_VERSION : '0.0.0-dev';
 
 function printHelp(defaultYear: number): void {
-  console.log(`devrecap v${version} — Analiza tu historial Git en local (100% offline)
+  console.log(`devrewind v${version} — Analiza tu historial Git en local (100% offline)
 
 Uso:
-  devrecap [opciones]
+  devrewind [opciones]
 
 Opciones:
   --dir <ruta>       Directorio raíz donde buscar repos .git (default: cwd)
@@ -81,7 +81,7 @@ function parseCliArgs() {
     });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(`Argumentos inválidos: ${detail}\nUsa "devrecap --help" para ver las opciones.`);
+    throw new Error(`Argumentos inválidos: ${detail}\nUsa "devrewind --help" para ver las opciones.`);
   }
 }
 
@@ -89,7 +89,7 @@ async function run(): Promise<void> {
   const { values } = parseCliArgs();
 
   if (values.version) {
-    console.log(`devrecap v${version}`);
+    console.log(`devrewind v${version}`);
     return;
   }
 
