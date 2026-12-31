@@ -1,6 +1,6 @@
 {
   "name": "devrewind",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Recap anual de tu actividad Git y stack técnico en local (100% offline, sin dependencias en runtime).",
   "license": "MIT",
   "type": "module",
